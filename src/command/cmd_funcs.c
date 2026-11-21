@@ -5455,6 +5455,85 @@ cmd_wrap(ProfWin* window, const gchar* const command, gchar** args)
 }
 
 gboolean
+cmd_indent(ProfWin* window, const gchar* const command, gchar** args)
+{
+    if (g_strcmp0(args[0], "width") == 0) {
+        if (!args[1]) {
+            cons_bad_cmd_usage(command);
+            return TRUE;
+        } else {
+            int intval = 0;
+            auto_char char* err_msg = NULL;
+            gboolean res = strtoi_range(args[1], &intval, 1, G_MAXINT, &err_msg);
+            if (res) {
+                prefs_set_indent_width(intval);
+                cons_show("Indent width set to: %d", intval);
+                wins_resize_all();
+            } else {
+                cons_show(err_msg);
+            }
+            return TRUE;
+        }
+    }
+
+    if (g_strcmp0(args[0], "char") == 0) {
+        if (!args[1]) {
+            cons_bad_cmd_usage(command);
+        } else if (g_strcmp0(args[1], "none") == 0) {
+            prefs_set_string(PREF_INDENT_CHAR, "");
+            cons_show("Indent separator removed.");
+            wins_resize_all();
+        } else if (g_utf8_strlen(args[1], 8) == 1) {
+            prefs_set_string(PREF_INDENT_CHAR, args[1]);
+            cons_show("Indent separator set to: %s", args[1]);
+            wins_resize_all();
+        } else {
+            cons_show("Indent separator must be a single character, or \"none\".");
+        }
+        return TRUE;
+    }
+
+    if (g_strcmp0(args[0], "elide") == 0) {
+        _cmd_set_boolean_preference(args[1], "Indent name eliding", PREF_INDENT_ELIDE);
+        wins_resize_all();
+        return TRUE;
+    }
+
+    if (g_strcmp0(args[0], "system") == 0) {
+        _cmd_set_boolean_preference(args[1], "Indent system messages", PREF_INDENT_SYSTEM);
+        wins_resize_all();
+        return TRUE;
+    }
+
+    if (g_strcmp0(args[0], "muc") == 0) {
+        _cmd_set_boolean_preference(args[1], "Indent chat room continuations", PREF_INDENT_MUC);
+        wins_resize_all();
+        return TRUE;
+    }
+
+    if (g_strcmp0(args[0], "ellipsis") == 0) {
+        if (!args[1]) {
+            cons_bad_cmd_usage(command);
+        } else if (g_strcmp0(args[1], "none") == 0) {
+            prefs_set_string(PREF_INDENT_ELLIPSIS, "");
+            cons_show("Indent ellipsis removed.");
+            wins_resize_all();
+        } else {
+            prefs_set_string(PREF_INDENT_ELLIPSIS, args[1]);
+            cons_show("Indent ellipsis set to: %s", args[1]);
+            wins_resize_all();
+        }
+        return TRUE;
+    }
+
+    _cmd_set_boolean_preference(args[0], "Message indent", PREF_INDENT);
+
+    wins_resize_all();
+
+    return TRUE;
+}
+
+gboolean
 cmd_time(ProfWin* window, const gchar* const command, gchar** args)
 {
     const struct time_preferences

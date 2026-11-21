@@ -392,6 +392,7 @@ core_sources = files(
   'src/event/server_events.c',
   'src/event/client_events.c',
   'src/ui/window.c',
+  'src/ui/wrap.c',
   'src/ui/core.c',
   'src/ui/titlebar.c',
   'src/ui/statusbar.c',
@@ -565,6 +566,7 @@ if get_option('tests')
     unittest_sources = files(
       'src/xmpp/contact.c',
       'src/common.c',
+      'src/ui/wrap.c',
       'src/profanity.c',
       'src/xmpp/chat_session.c',
       'src/xmpp/muc.c',

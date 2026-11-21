@@ -54,6 +54,45 @@ slashguard=false
 # Possible values: true, false (Default: true)
 wrap=true
 
+# Right-align sender names into a common indent so message text in chat/MUC/
+# private windows always starts at the same column.
+# Possible values: true, false (Default: false)
+indent=false
+
+# Width in characters of the nick indent. Actual rendering is capped to fit
+# the window regardless of the value here. No effect while indent=false.
+# Possible values: 1 or more (Default: 10)
+indent.width=10
+
+# Separator character between the nick/sender and the message, repeated for the
+# full message. Empty for a blank gap. No effect while indent=false.
+# Possible values: any single character, or empty (Default: |)
+indent.char=|
+
+# Shorten sender names longer than the indent instead of wrapping them onto
+# further lines. Always treated as true while wrap=false. No effect while
+# indent=false.
+# Possible values: true, false (Default: true)
+indent.elide=true
+
+# String marking an elided name, shown in place of removed characters. Not
+# shown at all if it does not fit the indent. Leave empty for no markings.
+# No effect while indent=false.
+# Possible values: any string, or empty (Default: …)
+indent.ellipsis=…
+
+# Also align lines not from a user (joins, status changes, errors, command
+# output) into the indent column, marked with the line's info character.
+# No effect while indent=false.
+# Possible values: true, false (Default: true)
+indent.system=true
+
+# Align wrapped continuation lines of multi-part chat room output (the room
+# subject, highlighted messages) with the indent column. No effect while
+# indent=false.
+# Possible values: true, false (Default: true)
+indent.muc=true
+
 # Enable mood publishing and display support (XEP-0107).
 # Possible values: true, false (Default: true)
 mood=true

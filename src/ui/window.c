@@ -35,6 +35,7 @@
 #include "config/preferences.h"
 #include "ui/ui.h"
 #include "ui/window.h"
+#include "ui/wrap.h"
 #include "ui/screen.h"
 #include "plugins/plugins.h"
 #include "xmpp/xmpp.h"
@@ -76,7 +77,7 @@ static void
 _win_printf(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* timestamp, int flags, theme_item_t theme_item, const gchar* const display_from, const gchar* const from_jid, const gchar* const message_id, const gchar* const message, ...);
 static void _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* time,
                                 int flags, theme_item_t theme_item, const gchar* const from, const gchar* const message, DeliveryReceipt* receipt);
-static void _win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pad_indent);
+static void _win_print_sep(WINDOW* win, const gchar* sep_char, int flags);
 
 int
 win_roster_cols(void)
@@ -1828,6 +1829,20 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
     int colour = theme_attrs(THEME_ME);
     size_t indent = 0;
 
+    auto_gchar gchar* nick_overflow_label = NULL;
+    gchar* nick_overflow_rest = NULL;
+    int nick_overflow_row = 0;
+    int nick_overflow_date_indent = 0;
+    int nick_overflow_width = 0;
+    int nick_overflow_colour = 0;
+
+    // the indent separator (PREF_INDENT_CHAR) is repeated on every row the
+    // message - or an overflowing name - ends up occupying, not just the first,
+    // so it also needs to be drawn only after the message body has been printed
+    auto_gchar gchar* indent_sep_char = NULL;
+    int indent_sep_col = 0;
+    int indent_line_start = 0;
+
     auto_gchar gchar* time_pref = NULL;
     switch (window->type) {
     case WIN_CHAT:
@@ -1862,6 +1877,10 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
         indent = 3 + strlen(date_fmt);
     }
 
+    // a line that begins at column 0 is a fresh line; win_append()-style
+    // continuation fragments enter mid-line and must stay untouched
+    gboolean line_start = getcurx(window->layout->win) == 0;
+
     if ((flags & NO_DATE) == 0) {
         if (date_fmt && strlen(date_fmt)) {
             if ((flags & NO_COLOUR_DATE) == 0) {
@@ -1873,6 +1892,40 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
                 wattroff(window->layout->win, theme_attrs(THEME_TIME));
             }
         }
+    }
+
+    // geometry of the aligned name column (PREF_INDENT), shared by the
+    // sender and system-line paths below
+    gboolean indent_on = prefs_get_boolean(PREF_INDENT);
+    gboolean indent_col_drawn = FALSE;
+    int nick_indent = 0;
+    int sep_width = 1;
+    int date_indent = 0;
+    if (indent_on) {
+        nick_indent = prefs_get_indent_width();
+        // derive the column geometry from the date prefix width rather than
+        // the cursor: continuation fragments enter mid-line (or at column 0
+        // when the previous fragment ended exactly at the line edge), and
+        // every line of a window shares the same prefix width
+        date_indent = (int)indent;
+
+        // the configured width has no upper bound, but letting the indent eat
+        // the whole window would leave no usable space for the message (it would
+        // still "work", just wrap one word - or one character - per line), so cap
+        // it to at most half of what's left after the date prefix and separator
+        int max_nick_indent = (getmaxx(window->layout->win) - date_indent - 3) / 2;
+        if (max_nick_indent < 1) {
+            max_nick_indent = 1;
+        }
+        if (nick_indent > max_nick_indent) {
+            nick_indent = max_nick_indent;
+        }
+
+        indent_sep_char = prefs_get_string(PREF_INDENT_CHAR);
+        sep_width = (indent_sep_char && indent_sep_char[0] != '\0') ? (utf8_display_len(indent_sep_char) + 2) : 1;
+
+        indent_line_start = getcury(window->layout->win);
+        indent_sep_col = date_indent + nick_indent + 1;
     }
 
     if (from && strlen(from) > 0) {
@@ -1895,15 +1948,142 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
             colour = theme_attrs(THEME_RECEIPT_SENT);
         }
 
-        wbkgdset(window->layout->win, colour);
-        wattron(window->layout->win, colour);
-        if (strncmp(message, "/me ", 4) == 0) {
-            wprintw(window->layout->win, "*%s ", from);
-            offset = 4;
-            me_message = TRUE;
+        gboolean is_me = strncmp(message, "/me ", 4) == 0;
+
+        if (indent_on) {
+            nick_overflow_label = is_me ? g_strdup_printf("*%s", from) : g_strdup(from);
+            int label_len = utf8_display_len(nick_overflow_label);
+
+            if (label_len > nick_indent
+                && (prefs_get_boolean(PREF_INDENT_ELIDE) || !prefs_get_boolean(PREF_WRAP))) {
+                // cut the name down to fit, marking the cut with the configured
+                // ellipsis - the label then takes the ordinary fits-the-indent
+                // path below. If the ellipsis is wider than the indent itself, it
+                // is dropped too and the name is cut unmarked - better a bare
+                // prefix of the name than an ellipsis with no name. Forced when
+                // word wrap is off: the rows below hold raw message text, not
+                // wrap padding, so an overflowing name would overwrite it.
+                auto_gchar gchar* ellipsis = prefs_get_string(PREF_INDENT_ELLIPSIS);
+                int ellipsis_len = ellipsis ? utf8_display_len(ellipsis) : 0;
+                int keep = nick_indent - ellipsis_len;
+                if (keep < 1) {
+                    keep = nick_indent;
+                    ellipsis_len = 0;
+                }
+
+                int kept = 0;
+                gchar* keep_end = utf8_advance_cols(nick_overflow_label, keep, &kept);
+
+                gchar* elided = g_strdup_printf("%.*s%s", (int)(keep_end - nick_overflow_label),
+                                                nick_overflow_label, ellipsis_len > 0 ? ellipsis : "");
+                g_free(nick_overflow_label);
+                nick_overflow_label = elided;
+                label_len = kept + ellipsis_len;
+            }
+
+            if (label_len <= nick_indent) {
+                win_indent(window->layout->win, nick_indent - label_len);
+
+                wbkgdset(window->layout->win, colour);
+                wattron(window->layout->win, colour);
+                wprintw(window->layout->win, "%s", nick_overflow_label);
+                wattroff(window->layout->win, colour);
+            } else {
+                // name longer than the indent: the leading portion of the nick shares
+                // this line with the separator/message (starts on this line, not the
+                // last line of the nick). The remainder of the nick spans further
+                // lines; it is written only after the whole message body has been
+                // printed (see the "nick_overflow_rest" block below) - written here it
+                // would get blanked out by the message's wrap-indent padding, which
+                // pads from column 0 on each wrapped line.
+                int first_cols = 0;
+                gchar* first_chunk_end = utf8_advance_cols(nick_overflow_label, nick_indent, &first_cols);
+
+                wbkgdset(window->layout->win, colour);
+                wattron(window->layout->win, colour);
+                waddnstr(window->layout->win, nick_overflow_label, (int)(first_chunk_end - nick_overflow_label));
+                wattroff(window->layout->win, colour);
+
+                // a double-width character straddling the limit can leave the
+                // leading portion a column short - pad so the separator and the
+                // message each still start at their usual column, aligned with
+                // every other line
+                win_indent(window->layout->win, nick_indent - first_cols);
+
+                nick_overflow_rest = first_chunk_end;
+                nick_overflow_row = indent_line_start;
+                nick_overflow_date_indent = date_indent;
+                nick_overflow_width = nick_indent;
+                nick_overflow_colour = colour;
+            }
+
+            _win_print_sep(window->layout->win, indent_sep_char, flags);
+            indent_col_drawn = TRUE;
+
+            if (is_me) {
+                wbkgdset(window->layout->win, colour);
+                wattron(window->layout->win, colour);
+                offset = 4;
+                me_message = TRUE;
+            }
+
+            indent += nick_indent + sep_width;
         } else {
-            wprintw(window->layout->win, "%s: ", from);
-            wattroff(window->layout->win, colour);
+            wbkgdset(window->layout->win, colour);
+            wattron(window->layout->win, colour);
+            if (is_me) {
+                wprintw(window->layout->win, "*%s ", from);
+                offset = 4;
+                me_message = TRUE;
+            } else {
+                wprintw(window->layout->win, "%s: ", from);
+                wattroff(window->layout->win, colour);
+            }
+        }
+    } else if (indent_on && line_start && (flags & NO_DATE) == 0 && prefs_get_boolean(PREF_INDENT_SYSTEM)
+               && (window->type == WIN_CHAT || window->type == WIN_MUC || window->type == WIN_PRIVATE)) {
+        // lines not from a user (joins, status changes, errors, command
+        // output) share the aligned column, with the line's info character
+        // right-aligned where a name would be - repeated there deliberately:
+        // dimmed like the timestamp, it reads as "not a person" in the spot
+        // where a name would otherwise appear
+        int mark_cols = show_char ? utf8_display_len(show_char) : 0;
+        if (mark_cols > nick_indent) {
+            mark_cols = nick_indent;
+        }
+        win_indent(window->layout->win, nick_indent - mark_cols);
+        if (show_char && show_char[0] != '\0') {
+            if ((flags & NO_COLOUR_DATE) == 0) {
+                wbkgdset(window->layout->win, theme_attrs(THEME_TIME));
+                wattron(window->layout->win, theme_attrs(THEME_TIME));
+            }
+            waddstr(window->layout->win, show_char);
+            if ((flags & NO_COLOUR_DATE) == 0) {
+                wattroff(window->layout->win, theme_attrs(THEME_TIME));
+            }
+        }
+        _win_print_sep(window->layout->win, indent_sep_char, flags);
+        indent_col_drawn = TRUE;
+
+        indent += nick_indent + sep_width;
+    } else if (indent_on && (flags & NO_DATE) && window->type == WIN_MUC
+               && prefs_get_boolean(PREF_INDENT_MUC)) {
+        // a NO_DATE fragment (win_append family - in practice only chat
+        // room output builds lines this way: the room subject, highlighted
+        // messages, the inline occupants list) extends a line whose first
+        // fragment already drew the aligned column - adopt the same wrap
+        // geometry, so a long fragment wraps into the message column with
+        // the separator repeated, instead of falling back to the left margin
+        indent_col_drawn = TRUE;
+        indent += nick_indent + sep_width;
+
+        // a fragment can also BEGIN at column 0: the previous fragment
+        // ended exactly at the line edge and the pad wrapped. Open the
+        // fresh row the way a wrapped line would, instead of mistaking it
+        // for a new line (it is not - NO_DATE marks it a continuation)
+        if (line_start) {
+            win_indent_sep(window->layout->win, indent + pad_indent, indent_sep_col, indent_sep_char,
+                           (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0);
         }
     }
 
@@ -1923,9 +2103,65 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
     _win_ensure_pad_capacity(window, window->layout->win, getcury(window->layout->win));
 
     if (prefs_get_boolean(PREF_WRAP)) {
-        _win_print_wrapped(window->layout->win, message + offset, indent, pad_indent);
+        win_print_wrapped(window->layout->win, message + offset, indent, pad_indent,
+                          indent_sep_col, indent_col_drawn ? indent_sep_char : NULL,
+                          (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0);
     } else {
         wprintw(window->layout->win, "%s", message + offset);
+    }
+
+    if (nick_overflow_rest) {
+        int body_end_row = getcury(window->layout->win);
+        int final_row = body_end_row;
+
+        int row = nick_overflow_row;
+        gchar* chunk = nick_overflow_rest;
+        while (*chunk != '\0') {
+            row++;
+            gchar* chunk_end = utf8_advance_cols(chunk, nick_overflow_width, NULL);
+            if (chunk_end == chunk) {
+                // a character wider than the whole indent: take it anyway and
+                // overflow a column, rather than loop forever on it
+                chunk_end = g_utf8_next_char(chunk);
+            }
+
+            _win_ensure_pad_capacity(window, window->layout->win, row);
+            wbkgdset(window->layout->win, nick_overflow_colour);
+            wattron(window->layout->win, nick_overflow_colour);
+            mvwaddnstr(window->layout->win, row, nick_overflow_date_indent, chunk, (int)(chunk_end - chunk));
+            wattroff(window->layout->win, nick_overflow_colour);
+
+            chunk = chunk_end;
+        }
+
+        if (row > final_row) {
+            final_row = row;
+        }
+
+        // the overflowing name reached further down than the message's own wrap
+        // did (_win_print_wrapped already drew the separator down to body_end_row
+        // inline, as part of its own pass - this only needs to cover what's left)
+        if (indent_sep_char && strlen(indent_sep_char) > 0) {
+            for (int sep_row = body_end_row + 1; sep_row <= final_row; sep_row++) {
+                if ((flags & NO_COLOUR_DATE) == 0) {
+                    wattron(window->layout->win, theme_attrs(THEME_TIME));
+                }
+                mvwaddstr(window->layout->win, sep_row, indent_sep_col, indent_sep_char);
+                if ((flags & NO_COLOUR_DATE) == 0) {
+                    wattroff(window->layout->win, theme_attrs(THEME_TIME));
+                }
+            }
+        }
+
+        // the writes above use absolute (row, col) positions rather than following
+        // the normal sequential cursor, so if they reached further down than the
+        // message itself did, nudge the cursor down to that true final row - at the
+        // column where a continuation fragment resumes (past the nick/separator),
+        // not column 0, so a following NO_EOL call (e.g. win_append_highlight) can't
+        // land inside the nick column and overwrite what was just drawn there
+        if (getcury(window->layout->win) < final_row) {
+            wmove(window->layout->win, final_row, (int)indent);
+        }
     }
 
     if ((flags & NO_EOL) == 0) {
@@ -1948,128 +2184,22 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
     ui_queue_update();
 }
 
+// the separator between the aligned name column and the message, drawn in
+// the timestamp's colour unless the line opts out of date colouring
 static void
-_win_indent(WINDOW* win, int size)
+_win_print_sep(WINDOW* win, const gchar* sep_char, int flags)
 {
-    for (int i = 0; i < size; i++) {
-        waddch(win, ' ');
+    if ((flags & NO_COLOUR_DATE) == 0) {
+        wbkgdset(win, theme_attrs(THEME_TIME));
+        wattron(win, theme_attrs(THEME_TIME));
     }
-}
-
-static void
-_win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pad_indent)
-{
-    int starty = getcury(win);
-    int wordi = 0;
-    auto_gchar gchar* word = g_malloc(strlen(message) + 1);
-
-    gchar* curr_ch = g_utf8_offset_to_pointer(message, 0);
-
-    while (*curr_ch != '\0') {
-
-        // handle space
-        if (*curr_ch == ' ') {
-            waddch(win, ' ');
-            curr_ch = g_utf8_next_char(curr_ch);
-
-            // handle newline
-        } else if (*curr_ch == '\n') {
-            waddch(win, '\n');
-            _win_indent(win, indent + pad_indent);
-            curr_ch = g_utf8_next_char(curr_ch);
-
-            // handle word
-        } else {
-            wordi = 0;
-            int wordlen = 0;
-            while (*curr_ch != ' ' && *curr_ch != '\n' && *curr_ch != '\0') {
-                size_t ch_len = mbrlen(curr_ch, MB_CUR_MAX, NULL);
-                if ((ch_len == (size_t)-2) || (ch_len == (size_t)-1)) {
-                    curr_ch++;
-                    continue;
-                }
-                size_t offset = 0;
-                while (offset < ch_len) {
-                    word[wordi++] = curr_ch[offset++];
-                }
-                curr_ch = g_utf8_next_char(curr_ch);
-            }
-            word[wordi] = '\0';
-            wordlen = utf8_display_len(word);
-
-            size_t curx = (size_t)getcurx(win);
-            int cury;
-            size_t maxx = getmaxx(win);
-
-            // wrap required
-            if (curx + wordlen > maxx) {
-                int linelen = maxx - (indent + pad_indent);
-
-                // word larger than line
-                if (wordlen > linelen) {
-                    gchar* word_ch = g_utf8_offset_to_pointer(word, 0);
-                    while (*word_ch != '\0') {
-                        curx = (size_t)getcurx(win);
-                        cury = getcury(win);
-                        gboolean firstline = cury == starty;
-
-                        if (firstline && curx < indent) {
-                            _win_indent(win, indent);
-                        }
-                        if (!firstline && curx < (indent + pad_indent)) {
-                            _win_indent(win, indent + pad_indent);
-                        }
-
-                        gchar* next = g_utf8_next_char(word_ch);
-                        gsize bytes_to_copy = next - word_ch;
-                        gchar copy[bytes_to_copy + 1];
-                        memcpy(copy, word_ch, bytes_to_copy);
-                        copy[bytes_to_copy] = '\0';
-                        waddstr(win, copy);
-
-                        word_ch = g_utf8_next_char(word_ch);
-                    }
-
-                    // newline and print word
-                } else {
-                    waddch(win, '\n');
-                    curx = (size_t)getcurx(win);
-                    cury = getcury(win);
-                    gboolean firstline = cury == starty;
-
-                    if (firstline && curx < indent) {
-                        _win_indent(win, indent);
-                    }
-                    if (!firstline && curx < (indent + pad_indent)) {
-                        _win_indent(win, indent + pad_indent);
-                    }
-                    waddstr(win, word);
-                }
-
-                // no wrap required
-            } else {
-                curx = (size_t)getcurx(win);
-                cury = getcury(win);
-                gboolean firstline = cury == starty;
-
-                if (firstline && curx < indent) {
-                    _win_indent(win, indent);
-                }
-                if (!firstline && curx < (indent + pad_indent)) {
-                    _win_indent(win, indent + pad_indent);
-                }
-                waddstr(win, word);
-            }
-        }
-
-        // consume first space of next line
-        int curx = getcurx(win);
-        int cury = getcury(win);
-        gboolean firstline = (cury == starty);
-
-        if (!firstline && curx == 0 && *curr_ch == ' ') {
-            curr_ch = g_utf8_next_char(curr_ch);
-        }
+    if (sep_char && sep_char[0] != '\0') {
+        wprintw(win, " %s ", sep_char);
+    } else {
+        wprintw(win, " ");
+    }
+    if ((flags & NO_COLOUR_DATE) == 0) {
+        wattroff(win, theme_attrs(THEME_TIME));
     }
 }
 
@@ -2299,7 +2429,7 @@ win_sub_print(WINDOW* win, char* msg, gboolean newline, gboolean wrap, int inden
     int cury = getcury(win);
 
     if (wrap) {
-        _win_print_wrapped(win, msg, 1, indent);
+        win_print_wrapped(win, msg, 1, indent, -1, NULL, 0);
     } else {
         waddnstr(win, msg, maxx - curx);
     }

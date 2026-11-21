@@ -1159,6 +1159,41 @@ static const struct cmd_t command_defs[] = {
               { "on|off", "Enable or disable word wrapping." })
     },
 
+    { CMD_PREAMBLE("/indent",
+                   parse_args, 1, 2, &cons_indent_setting)
+      CMD_MAINFUNC(cmd_indent)
+      CMD_TAGS(
+              CMD_TAG_UI)
+      CMD_SYN(
+              "/indent on|off",
+              "/indent width <chars>",
+              "/indent char <char>|none",
+              "/indent elide on|off",
+              "/indent ellipsis <string>|none",
+              "/indent system on|off",
+              "/indent muc on|off")
+      CMD_DESC(
+              "Enable or disable a common left-hand indent for chat, chat room and private messages, with the sender's name right-aligned into it so every message body starts at the same column.")
+      CMD_ARGS(
+              { "on|off", "Enable or disable the message indent, default: off." },
+              { "width <chars>", "Width of the indent in characters (minimum 1, actual rendering is capped to fit the window), default: 10." },
+              { "char <char>", "Separator character shown between the indent and the message, repeated for the full height of the message, default: |." },
+              { "char none", "Remove the separator character, leaving just a blank gap." },
+              { "elide on|off", "Shorten names longer than the indent instead of wrapping them onto further lines; always on while word wrap (/wrap) is off, default: on." },
+              { "ellipsis <string>", "String marking an elided name, shown in place of its removed tail (not shown at all if it does not fit the indent), default: …." },
+              { "ellipsis none", "Remove the ellipsis, truncating elided names with no marker." },
+              { "system on|off", "Also align lines not from a user (joins, status changes, errors, command output) into the indent column, marked with the line's info character, default: on." },
+              { "muc on|off", "Align wrapped continuation lines of multi-part chat room output (the room subject, highlighted messages) with the indent column, default: on." })
+      CMD_EXAMPLES(
+              "/indent on",
+              "/indent width 12",
+              "/indent char │",
+              "/indent char none",
+              "/indent elide on",
+              "/indent ellipsis ~",
+              "/indent system off")
+    },
+
     { CMD_PREAMBLE("/time",
                    parse_args, 1, 3, &cons_time_setting)
       CMD_MAINFUNC(cmd_time)
