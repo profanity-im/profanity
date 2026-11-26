@@ -1,0 +1,135 @@
+#include "prof_cmocka.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <glib.h>
+
+#include "config.h"
+
+#include "ui/wrap.h"
+
+// the wrap routines draw into a real curses pad; set one up against a
+// headless screen writing to /dev/null so cell contents can be asserted
+static SCREEN* scr;
+static FILE* term_out;
+static FILE* term_in;
+
+int
+wrap_test_setup(void** state)
+{
+    term_out = fopen("/dev/null", "w");
+    term_in = fopen("/dev/null", "r");
+    if (!term_out || !term_in) {
+        return -1;
+    }
+
+    const char* candidates[] = { getenv("TERM"), "xterm", "ansi", "dumb" };
+    scr = NULL;
+    for (guint i = 0; i < G_N_ELEMENTS(candidates) && !scr; i++) {
+        if (candidates[i]) {
+            scr = newterm(candidates[i], term_out, term_in);
+        }
+    }
+    return scr ? 0 : -1;
+}
+
+int
+wrap_test_teardown(void** state)
+{
+    if (scr) {
+        endwin();
+        delscreen(scr);
+        scr = NULL;
+    }
+    if (term_out) {
+        fclose(term_out);
+        term_out = NULL;
+    }
+    if (term_in) {
+        fclose(term_in);
+        term_in = NULL;
+    }
+    return 0;
+}
+
+static void
+_get_row(WINDOW* pad, int row, char* buf, int cols)
+{
+    for (int i = 0; i < cols; i++) {
+        buf[i] = (char)(mvwinch(pad, row, i) & A_CHARTEXT);
+    }
+    buf[cols] = '\0';
+}
+
+// a 40-column pad with the message starting at column 21, the separator
+// at column 19 - the same geometry /indent produces with width 10 and a
+// "HH:MM:SS - " timestamp prefix
+#define PAD_COLS 40
+#define MSG_COL  21
+#define SEP_COL  19
+
+void
+win_print_wrapped__aligns__after_sentence_gap_at_line_edge(void** state)
+{
+    WINDOW* pad = newpad(10, PAD_COLS);
+    assert_non_null(pad);
+    wmove(pad, 0, MSG_COL);
+
+    // first word fills the line exactly to the last column and the pad
+    // wraps; only the first of the two sentence-gap spaces is consumed,
+    // the second lands at column 0 of the next row before the indent runs
+    win_print_wrapped(pad, "aaaaaaaaaaaaaaaaaaa  bbb", MSG_COL, 0, SEP_COL, "|", 0);
+
+    char row[PAD_COLS + 1];
+    _get_row(pad, 0, row, PAD_COLS);
+    assert_memory_equal(&row[MSG_COL], "aaaaaaaaaaaaaaaaaaa", 19);
+
+    _get_row(pad, 1, row, PAD_COLS);
+    assert_int_equal('|', row[SEP_COL]);
+    assert_memory_equal(&row[MSG_COL], "bbb", 3);
+    for (int i = 0; i < SEP_COL; i++) {
+        assert_int_equal(' ', row[i]);
+    }
+
+    delwin(pad);
+}
+
+void
+win_print_wrapped__aligns__ordinary_wrap(void** state)
+{
+    WINDOW* pad = newpad(10, PAD_COLS);
+    assert_non_null(pad);
+    wmove(pad, 0, MSG_COL);
+
+    win_print_wrapped(pad, "aaaaaaaaaa bbbbbbbbbbbbbbbb", MSG_COL, 0, SEP_COL, "|", 0);
+
+    char row[PAD_COLS + 1];
+    _get_row(pad, 0, row, PAD_COLS);
+    assert_memory_equal(&row[MSG_COL], "aaaaaaaaaa", 10);
+
+    _get_row(pad, 1, row, PAD_COLS);
+    assert_int_equal('|', row[SEP_COL]);
+    assert_memory_equal(&row[MSG_COL], "bbbbbbbbbbbbbbbb", 16);
+
+    delwin(pad);
+}
+
+void
+win_indent_sep__pads__to_absolute_columns(void** state)
+{
+    WINDOW* pad = newpad(10, PAD_COLS);
+    assert_non_null(pad);
+
+    // a character already deposited on the line (as the deferred wrap
+    // does) must not shift the separator or the fill target
+    wmove(pad, 0, 0);
+    waddch(pad, ' ');
+    win_indent_sep(pad, MSG_COL, SEP_COL, "|", 0);
+
+    assert_int_equal(MSG_COL, getcurx(pad));
+    char row[PAD_COLS + 1];
+    _get_row(pad, 0, row, PAD_COLS);
+    assert_int_equal('|', row[SEP_COL]);
+
+    delwin(pad);
+}

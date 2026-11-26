@@ -52,5 +52,8 @@ void str_clean_directional_chars__tests(void** state);
 void str_clean_terminal_control_chars__tests(void** state);
 void prof_wipe_memory__tests(void** state);
 void prof_wipe_string__tests(void** state);
+void utf8_advance_cols__stops__at_column_budget(void** state);
+void utf8_advance_cols__stops__short_when_wide_char_straddles(void** state);
+void utf8_advance_cols__stops__at_terminator(void** state);
 
 #endif

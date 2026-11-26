@@ -1,0 +1,11 @@
+#ifndef TESTS_TEST_WRAP_H
+#define TESTS_TEST_WRAP_H
+
+int wrap_test_setup(void** state);
+int wrap_test_teardown(void** state);
+
+void win_print_wrapped__aligns__after_sentence_gap_at_line_edge(void** state);
+void win_print_wrapped__aligns__ordinary_wrap(void** state);
+void win_indent_sep__pads__to_absolute_columns(void** state);
+
+#endif

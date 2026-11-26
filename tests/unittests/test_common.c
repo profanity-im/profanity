@@ -1313,3 +1313,40 @@ prof_wipe_string__tests(void** state)
 
     prof_wipe_string(NULL);
 }
+
+void
+utf8_advance_cols__stops__at_column_budget(void** state)
+{
+    const gchar* str = "abcdef";
+    int cols = 0;
+
+    gchar* end = utf8_advance_cols(str, 4, &cols);
+
+    assert_int_equal(4, cols);
+    assert_string_equal("ef", end);
+}
+
+void
+utf8_advance_cols__stops__short_when_wide_char_straddles(void** state)
+{
+    // two double-width characters; a 3-column budget fits only one
+    const gchar* str = "\xE6\xB1\x89\xE6\xB1\x89";
+    int cols = 0;
+
+    gchar* end = utf8_advance_cols(str, 3, &cols);
+
+    assert_int_equal(2, cols);
+    assert_ptr_equal(str + 3, end);
+}
+
+void
+utf8_advance_cols__stops__at_terminator(void** state)
+{
+    const gchar* str = "ab";
+    int cols = 0;
+
+    gchar* end = utf8_advance_cols(str, 100, &cols);
+
+    assert_int_equal(2, cols);
+    assert_int_equal('\0', *end);
+}
