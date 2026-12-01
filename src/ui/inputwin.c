@@ -15,8 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include <errno.h>
-#include <pthread.h>
 #include <glib-unix.h>
 
 #include <readline/readline.h>
@@ -225,12 +223,10 @@ _inp_read_modal(gboolean is_password)
     in_modal_input = TRUE;
     get_password = is_password;
 
-    pthread_mutex_unlock(&lock);
     modal_loop = g_main_loop_new(NULL, FALSE);
     g_main_loop_run(modal_loop);
     g_main_loop_unref(modal_loop);
     modal_loop = NULL;
-    pthread_mutex_lock(&lock);
 
     in_modal_input = FALSE;
     get_password = FALSE;

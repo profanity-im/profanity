@@ -11,18 +11,13 @@
 #ifndef TOOLS_PLUGIN_DOWNLOAD_H
 #define TOOLS_PLUGIN_DOWNLOAD_H
 
-#ifdef PLATFORM_CYGWIN
-#define SOCKET int
-#endif
-
-#include <sys/select.h>
 #include <curl/curl.h>
 #include "tools/http_common.h"
 #include "tools/http_download.h"
 
 #include "ui/win_types.h"
 
-void* plugin_download_install(void* userdata);
+void plugin_download_start(HTTPDownload* download);
 
 void plugin_download_add_download(HTTPDownload* download);
 

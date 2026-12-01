@@ -18,11 +18,8 @@
 #include <sys/types.h>
 #include <curl/curl.h>
 #include <gio/gio.h>
-#include <pthread.h>
-#include <assert.h>
 #include <errno.h>
 
-#include "profanity.h"
 #include "event/client_events.h"
 #include "tools/http_download.h"
 #include "config/cafile.h"
@@ -33,20 +30,122 @@
 
 GSList* download_processes = NULL;
 
+struct download_ui_update_data
+{
+    ProfWin* window;
+    char* id;
+    theme_item_t theme;
+    int flags;
+    char* msg;
+};
+
+static gboolean
+_download_ui_update(gpointer user_data)
+{
+    struct download_ui_update_data* d = user_data;
+    http_print_transfer_update(d->window, d->id, d->theme, d->flags, "%s", d->msg);
+    g_free(d->id);
+    g_free(d->msg);
+    g_slice_free(struct download_ui_update_data, d);
+    ui_update();
+    return G_SOURCE_REMOVE;
+}
+
+static void
+_post_download_ui_update(ProfWin* window, const char* id, theme_item_t theme, int flags, const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    char* msg = g_strdup_vprintf(fmt, args);
+    va_end(args);
+
+    struct download_ui_update_data* d = g_slice_new(struct download_ui_update_data);
+    d->window = window;
+    d->id = g_strdup(id);
+    d->theme = theme;
+    d->flags = flags;
+    d->msg = msg;
+    g_main_context_invoke(NULL, _download_ui_update, d);
+}
+
+static gboolean
+_download_ui_print(gpointer user_data)
+{
+    struct download_ui_update_data* d = user_data;
+    http_print_transfer(d->window, d->id, d->theme, "%s", d->msg);
+    g_free(d->id);
+    g_free(d->msg);
+    g_slice_free(struct download_ui_update_data, d);
+    ui_update();
+    return G_SOURCE_REMOVE;
+}
+
+static void
+_post_download_ui_print(ProfWin* window, const char* id, theme_item_t theme, const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    char* msg = g_strdup_vprintf(fmt, args);
+    va_end(args);
+
+    struct download_ui_update_data* d = g_slice_new(struct download_ui_update_data);
+    d->window = window;
+    d->id = g_strdup(id);
+    d->theme = theme;
+    d->flags = 0;
+    d->msg = msg;
+    g_main_context_invoke(NULL, _download_ui_print, d);
+}
+
+struct mark_received_data
+{
+    ProfWin* window;
+    char* id;
+};
+
+static gboolean
+_mark_received(gpointer user_data)
+{
+    struct mark_received_data* d = user_data;
+    win_mark_received(d->window, d->id);
+    g_free(d->id);
+    g_slice_free(struct mark_received_data, d);
+    ui_update();
+    return G_SOURCE_REMOVE;
+}
+
+static void
+_post_mark_received(ProfWin* window, const char* id)
+{
+    struct mark_received_data* d = g_slice_new(struct mark_received_data);
+    d->window = window;
+    d->id = g_strdup(id);
+    g_main_context_invoke(NULL, _mark_received, d);
+}
+
+static gboolean
+_download_cleanup(gpointer user_data)
+{
+    HTTPDownload* download = user_data;
+    download_processes = g_slist_remove(download_processes, download);
+    g_free(download->filename);
+    g_free(download->url);
+    g_free(download->display_url);
+    g_free(download->id);
+    g_free(download);
+    return G_SOURCE_REMOVE;
+}
+
 static int
 _xferinfo(void* userdata, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow)
 {
     HTTPDownload* download = (HTTPDownload*)userdata;
 
-    pthread_mutex_lock(&lock);
-
-    if (download->cancel) {
-        pthread_mutex_unlock(&lock);
+    if (g_atomic_int_get(&download->cancel)) {
         return 1;
     }
 
     if (download->bytes_received == dlnow) {
-        pthread_mutex_unlock(&lock);
         return 0;
     } else {
         download->bytes_received = dlnow;
@@ -61,16 +160,15 @@ _xferinfo(void* userdata, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultot
         const char* url = download->display_url ? download->display_url : download->url;
         if (dlnow == dltotal && dltotal > 0) {
             if (!download->silent_done) {
-                http_print_transfer_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
-                                           "Downloading '%s': done", url);
+                _post_download_ui_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
+                                         "Downloading '%s': done", url);
             }
-        } else {
-            http_print_transfer_update(download->window, download->id, THEME_DEFAULT, 0,
-                                       "Downloading '%s': %d%%", url, dlperc);
+        } else if (dlperc != (unsigned int)download->last_perc) {
+            download->last_perc = dlperc;
+            _post_download_ui_update(download->window, download->id, THEME_DEFAULT, 0,
+                                     "Downloading '%s': %d%%", url, dlperc);
         }
     }
-
-    pthread_mutex_unlock(&lock);
 
     return 0;
 }
@@ -96,21 +194,21 @@ http_file_get(void* userdata)
 
     download->cancel = 0;
     download->bytes_received = 0;
+    download->last_perc = 0;
 
-    pthread_mutex_lock(&lock);
     const gchar* display_url = download->display_url ? download->display_url : download->url;
     if (!download->silent) {
-        http_print_transfer(download->window, download->id, THEME_DEFAULT,
-                            "Downloading '%s': 0%%", display_url);
+        _post_download_ui_print(download->window, download->id, THEME_DEFAULT,
+                                "Downloading '%s': 0%%", display_url);
     }
 
     FILE* outfh = fopen(download->filename, "wb");
     if (outfh == NULL) {
-        http_print_transfer_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
-                                   "Downloading '%s' failed: Unable to open "
-                                   "output file at '%s' for writing (%s).",
-                                   download->url, download->filename,
-                                   g_strerror(errno));
+        _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                 "Downloading '%s' failed: Unable to open "
+                                 "output file at '%s' for writing (%s).",
+                                 download->url, download->filename,
+                                 g_strerror(errno));
         goto out;
     }
 
@@ -122,9 +220,7 @@ http_file_get(void* userdata)
         insecure = account->tls_policy && strcmp(account->tls_policy, "trust") == 0;
     }
     account_free(account);
-    pthread_mutex_unlock(&lock);
 
-    curl_global_init(CURL_GLOBAL_ALL);
     curl = curl_easy_init();
 
     curl_easy_setopt(curl, CURLOPT_URL, download->url);
@@ -164,7 +260,6 @@ http_file_get(void* userdata)
     }
 
     curl_easy_cleanup(curl);
-    curl_global_cleanup();
 
     if (fclose(outfh) == EOF) {
         if (!err) {
@@ -172,27 +267,26 @@ http_file_get(void* userdata)
         }
     }
 
-    pthread_mutex_lock(&lock);
     g_free(cafile);
     g_free(cert_path);
     if (err) {
         if (download->cancel) {
-            http_print_transfer_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
-                                       "Downloading '%s' failed: "
-                                       "Download was canceled",
-                                       display_url);
+            _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                     "Downloading '%s' failed: "
+                                     "Download was canceled",
+                                     display_url);
         } else {
-            http_print_transfer_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
-                                       "Downloading '%s' failed: %s",
-                                       display_url, err);
+            _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                     "Downloading '%s' failed: %s",
+                                     display_url, err);
         }
     } else {
         if (!download->cancel) {
             if (!download->silent && !download->silent_done) {
-                http_print_transfer_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
-                                           "Downloading '%s': done\nSaved to '%s'",
-                                           display_url, download->filename);
-                win_mark_received(download->window, download->id);
+                _post_download_ui_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
+                                         "Downloading '%s': done\nSaved to '%s'",
+                                         display_url, download->filename);
+                _post_mark_received(download->window, download->id);
             }
             if (download->return_bytes_received) {
                 ret = g_malloc(sizeof(*ret));
@@ -210,13 +304,13 @@ http_file_get(void* userdata)
 
         // TODO: Log the error.
         if (!call_external(argv)) {
-            http_print_transfer_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
-                                       "Downloading '%s' failed: Unable to call "
-                                       "command '%s' with file at '%s' (%s).",
-                                       display_url,
-                                       download->cmd_template,
-                                       download->filename,
-                                       "TODO: Log the error");
+            _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                     "Downloading '%s' failed: Unable to call "
+                                     "command '%s' with file at '%s' (%s).",
+                                     display_url,
+                                     download->cmd_template,
+                                     download->filename,
+                                     "TODO: Log the error");
         }
 
         g_strfreev(argv);
@@ -225,16 +319,26 @@ http_file_get(void* userdata)
 
 out:
 
-    download_processes = g_slist_remove(download_processes, download);
-    pthread_mutex_unlock(&lock);
-
-    g_free(download->filename);
-    g_free(download->url);
-    g_free(download->display_url);
-    g_free(download->id);
-    g_free(download);
+    g_main_context_invoke(NULL, _download_cleanup, download);
 
     return ret;
+}
+
+static void
+_http_download_thread(GTask* task, gpointer source_object, gpointer task_data, GCancellable* cancellable)
+{
+    HTTPDownload* download = (HTTPDownload*)task_data;
+    http_file_get(download);
+    g_task_return_boolean(task, TRUE);
+}
+
+void
+http_download_start(HTTPDownload* download)
+{
+    GTask* task = g_task_new(NULL, NULL, NULL, NULL);
+    g_task_set_task_data(task, download, NULL);
+    g_task_run_in_thread(task, _http_download_thread);
+    g_object_unref(task);
 }
 
 void
