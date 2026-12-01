@@ -272,8 +272,8 @@ log_string_from_level(log_level_t level)
     }
 }
 
-void
-log_stderr_handler(void)
+static void
+_log_stderr_handler(void)
 {
     GString* const s = stderr_msg;
     char* const buf = stderr_buf;
@@ -322,7 +322,7 @@ static guint stderr_watch_id = 0;
 static gboolean
 _log_stderr_cb(gint fd, GIOCondition condition, gpointer user_data)
 {
-    log_stderr_handler();
+    _log_stderr_handler();
     return G_SOURCE_CONTINUE;
 }
 
@@ -338,7 +338,7 @@ _log_stderr_close(void)
     }
 
     /* handle remaining logs before close */
-    log_stderr_handler();
+    _log_stderr_handler();
     stderr_inited = 0;
     free(stderr_buf);
     g_string_free(stderr_msg, TRUE);
