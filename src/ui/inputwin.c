@@ -12,13 +12,12 @@
 
 #include <assert.h>
 #include <stdio.h>
-#include <sys/select.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include <sys/time.h>
 #include <errno.h>
 #include <pthread.h>
+#include <glib-unix.h>
 
 #include <readline/readline.h>
 #include <readline/history.h>
@@ -55,14 +54,13 @@
 static WINDOW* inp_win;
 static int pad_start = 0;
 
-static struct timeval p_rl_timeout;
-/* Timeout in ms. Shows how long select() may block. */
+/* Timeout in ms. Shows how long main context iteration may block. */
 static gint inp_timeout = 0;
 static gint no_input_count = 0;
 
 static FILE* discard;
-static fd_set fds;
-static int r;
+static guint stdin_watch_id = 0;
+static gboolean stdin_char_read = FALSE;
 static char* inp_line = NULL;
 static gboolean get_password = FALSE;
 static gboolean is_suspended = FALSE;
@@ -75,6 +73,7 @@ static void _inp_write(const gchar* line, int offset);
 static void _inp_redisplay(void);
 
 static void _inp_rl_addfuncs(void);
+static gboolean _inp_stdin_cb(gint fd, GIOCondition condition, gpointer user_data);
 static int _inp_rl_getc(FILE* stream);
 static void _inp_rl_linehandler(char* line);
 static int _inp_rl_tab_handler(int count, int key);
@@ -138,12 +137,46 @@ create_input_window(void)
     rl_startup_hook = _inp_rl_startup_hook;
     rl_callback_handler_install(NULL, _inp_rl_linehandler);
 
+    stdin_watch_id = g_unix_fd_add(fileno(rl_instream), G_IO_IN | G_IO_HUP | G_IO_ERR, _inp_stdin_cb, NULL);
+
     inp_win = newpad(1, INP_WIN_MAX);
     wbkgd(inp_win, theme_attrs(THEME_INPUT_TEXT));
     keypad(inp_win, TRUE);
     wmove(inp_win, 0, 0);
 
     _inp_win_update_virtual();
+}
+
+static gboolean
+_inp_stdin_cb(gint fd, GIOCondition condition, gpointer user_data)
+{
+    if (is_suspended || isendwin()) {
+        return G_SOURCE_CONTINUE;
+    }
+
+    if (condition & (G_IO_ERR | G_IO_HUP)) {
+        log_error("Readline instream error or hangup");
+        stdin_watch_id = 0;
+        return G_SOURCE_REMOVE;
+    }
+
+    stdin_char_read = TRUE;
+    rl_callback_read_char();
+
+    if (rl_line_buffer && rl_line_buffer[0] != '/' && rl_line_buffer[0] != '\0' && rl_line_buffer[0] != '\n') {
+        chat_state_activity();
+    }
+
+    ui_reset_idle_time();
+    inp_nonblocking(TRUE);
+
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+_inp_timeout_cb(gpointer user_data)
+{
+    return G_SOURCE_REMOVE;
 }
 
 static gboolean
@@ -177,32 +210,22 @@ inp_readline(void)
         return NULL;
     }
 
-    p_rl_timeout.tv_sec = inp_timeout / 1000;
-    p_rl_timeout.tv_usec = inp_timeout % 1000 * 1000;
-    FD_ZERO(&fds);
-    FD_SET(fileno(rl_instream), &fds);
-    errno = 0;
-    pthread_mutex_unlock(&lock);
-    r = select(FD_SETSIZE, &fds, NULL, NULL, &p_rl_timeout);
-    pthread_mutex_lock(&lock);
-    if (r < 0) {
-        if (errno != EINTR) {
-            const char* err_msg = strerror(errno);
-            log_error("Readline failed: %s", err_msg);
-        }
-        return NULL;
+    stdin_char_read = FALSE;
+
+    guint timeout_id = 0;
+    if (inp_timeout > 0) {
+        timeout_id = g_timeout_add(inp_timeout, _inp_timeout_cb, NULL);
     }
 
-    if (FD_ISSET(fileno(rl_instream), &fds)) {
-        rl_callback_read_char();
+    pthread_mutex_unlock(&lock);
+    g_main_context_iteration(NULL, (inp_timeout > 0));
+    pthread_mutex_lock(&lock);
 
-        if (rl_line_buffer && rl_line_buffer[0] != '/' && rl_line_buffer[0] != '\0' && rl_line_buffer[0] != '\n') {
-            chat_state_activity();
-        }
+    if (timeout_id != 0) {
+        g_source_remove(timeout_id);
+    }
 
-        ui_reset_idle_time();
-        inp_nonblocking(TRUE);
-    } else {
+    if (!stdin_char_read) {
         inp_nonblocking(FALSE);
         chat_state_idle();
     }
@@ -265,6 +288,10 @@ inp_nonblocking(gboolean reset)
 void
 inp_close(void)
 {
+    if (stdin_watch_id != 0) {
+        g_source_remove(stdin_watch_id);
+        stdin_watch_id = 0;
+    }
     rl_callback_handler_remove();
     delwin(inp_win);
     inp_win = NULL;
@@ -276,6 +303,10 @@ void
 inp_suspend(void)
 {
     is_suspended = TRUE;
+    if (stdin_watch_id != 0) {
+        g_source_remove(stdin_watch_id);
+        stdin_watch_id = 0;
+    }
     rl_callback_handler_remove();
     rl_deprep_terminal();
 }
@@ -286,6 +317,9 @@ inp_resume(void)
     is_suspended = FALSE;
     rl_callback_handler_install(NULL, _inp_rl_linehandler);
     rl_prep_terminal(0);
+    if (stdin_watch_id == 0 && rl_instream != NULL) {
+        stdin_watch_id = g_unix_fd_add(fileno(rl_instream), G_IO_IN | G_IO_HUP | G_IO_ERR, _inp_stdin_cb, NULL);
+    }
 }
 
 char*
