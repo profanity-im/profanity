@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include <glib.h>
+#include <glib-unix.h>
 
 #include "profanity.h"
 #include "common.h"
@@ -89,7 +90,6 @@ prof_run(const gchar* const log_level, const gchar* const account_name, const gc
     g_timer_stop(waittimer);
     int waittime = 0;
     while (cont && !force_quit) {
-        log_stderr_handler();
         session_check_autoaway();
 
         line = commands ? *commands : inp_readline();
@@ -171,11 +171,19 @@ _connect_default(const gchar* const account)
     }
 }
 
-static void
-sigterm_handler(int sig)
+static gboolean
+_sigwinch_cb(gpointer user_data)
 {
-    log_info("Received signal %d, exiting", sig);
+    ui_sigwinch_handler(SIGWINCH);
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+_sigterm_cb(gpointer user_data)
+{
+    log_info("Received termination signal, exiting");
     force_quit = TRUE;
+    return G_SOURCE_CONTINUE;
 }
 
 static void
@@ -186,9 +194,9 @@ _init(const gchar* const log_level, const gchar* const config_file, const gchar*
     signal(SIGPIPE, SIG_IGN);
     signal(SIGINT, SIG_IGN);
     signal(SIGTSTP, SIG_IGN);
-    signal(SIGWINCH, ui_sigwinch_handler);
-    signal(SIGTERM, sigterm_handler);
-    signal(SIGHUP, sigterm_handler);
+    g_unix_signal_add(SIGWINCH, _sigwinch_cb, NULL);
+    g_unix_signal_add(SIGTERM, _sigterm_cb, NULL);
+    g_unix_signal_add(SIGHUP, _sigterm_cb, NULL);
     if (pthread_mutex_init(&lock, NULL) != 0) {
         log_error("Mutex init failed");
         exit(1);
