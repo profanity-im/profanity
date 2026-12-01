@@ -218,10 +218,6 @@ void vcardwin_show_vcard_config(ProfVcardWin* vcardwin);
 gchar* vcardwin_get_string(ProfVcardWin* vcardwin);
 void vcardwin_update(void);
 
-// Input window
-char* inp_readline(void);
-void inp_nonblocking(gboolean reset);
-
 // Console window
 void cons_show(const char* const msg, ...);
 void cons_show_padded(int pad, const char* const msg, ...);

@@ -678,17 +678,6 @@ ui_update_presence(const resource_presence_t resource_presence,
 {
 }
 
-char*
-inp_readline(void)
-{
-    return NULL;
-}
-
-void
-inp_nonblocking(gboolean reset)
-{
-}
-
 void
 ui_inp_history_append(char* inp)
 {

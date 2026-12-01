@@ -34,6 +34,7 @@
 #include "log.h"
 #include "common.h"
 #include "command/cmd_ac.h"
+#include "command/cmd_funcs.h"
 #include "config/files.h"
 #include "config/accounts.h"
 #include "config/preferences.h"
@@ -54,15 +55,11 @@
 static WINDOW* inp_win;
 static int pad_start = 0;
 
-/* Timeout in ms. Shows how long main context iteration may block. */
-static gint inp_timeout = 0;
-static gint no_input_count = 0;
-
 static FILE* discard;
 static guint stdin_watch_id = 0;
-static gboolean stdin_char_read = FALSE;
 static char* inp_line = NULL;
 static gboolean get_password = FALSE;
+static gboolean in_modal_input = FALSE;
 static gboolean is_suspended = FALSE;
 
 static void _inp_win_update_virtual(void);
@@ -160,7 +157,6 @@ _inp_stdin_cb(gint fd, GIOCondition condition, gpointer user_data)
         return G_SOURCE_REMOVE;
     }
 
-    stdin_char_read = TRUE;
     rl_callback_read_char();
 
     if (rl_line_buffer && rl_line_buffer[0] != '/' && rl_line_buffer[0] != '\0' && rl_line_buffer[0] != '\n') {
@@ -168,15 +164,8 @@ _inp_stdin_cb(gint fd, GIOCondition condition, gpointer user_data)
     }
 
     ui_reset_idle_time();
-    inp_nonblocking(TRUE);
 
     return G_SOURCE_CONTINUE;
-}
-
-static gboolean
-_inp_timeout_cb(gpointer user_data)
-{
-    return G_SOURCE_REMOVE;
 }
 
 static gboolean
@@ -201,8 +190,8 @@ _inp_slashguard_check(void)
     return FALSE;
 }
 
-char*
-inp_readline(void)
+static char*
+_inp_readline(void)
 {
     // UI is suspended
     if (is_suspended || isendwin()) {
@@ -210,25 +199,9 @@ inp_readline(void)
         return NULL;
     }
 
-    stdin_char_read = FALSE;
-
-    guint timeout_id = 0;
-    if (inp_timeout > 0) {
-        timeout_id = g_timeout_add(inp_timeout, _inp_timeout_cb, NULL);
-    }
-
     pthread_mutex_unlock(&lock);
-    g_main_context_iteration(NULL, (inp_timeout > 0));
+    g_main_context_iteration(NULL, TRUE);
     pthread_mutex_lock(&lock);
-
-    if (timeout_id != 0) {
-        g_source_remove(timeout_id);
-    }
-
-    if (!stdin_char_read) {
-        inp_nonblocking(FALSE);
-        chat_state_idle();
-    }
 
     if (inp_line && !_inp_slashguard_check()) {
         char* ret = inp_line;
@@ -256,33 +229,6 @@ inp_win_resize(void)
     wbkgd(inp_win, theme_attrs(THEME_INPUT_TEXT));
 
     _inp_win_update_virtual();
-}
-
-void
-inp_nonblocking(gboolean reset)
-{
-    gint inpblock = prefs_get_inpblock();
-    if (!prefs_get_boolean(PREF_INPBLOCK_DYNAMIC)) {
-        inp_timeout = inpblock;
-        return;
-    }
-
-    if (reset) {
-        inp_timeout = 0;
-        no_input_count = 0;
-    }
-
-    if (inp_timeout < inpblock) {
-        no_input_count++;
-
-        if (no_input_count % 10 == 0) {
-            inp_timeout += no_input_count;
-
-            if (inp_timeout > inpblock) {
-                inp_timeout = inpblock;
-            }
-        }
-    }
 }
 
 void
@@ -330,10 +276,12 @@ inp_get_line(void)
     _inp_win_update_virtual();
     doupdate();
     char* line = NULL;
+    in_modal_input = TRUE;
     while (!line) {
-        line = inp_readline();
+        line = _inp_readline();
         ui_update();
     }
+    in_modal_input = FALSE;
     status_bar_clear_prompt();
     return line;
 }
@@ -348,7 +296,7 @@ inp_get_password(void)
     char* password = NULL;
     get_password = TRUE;
     while (!password) {
-        password = inp_readline();
+        password = _inp_readline();
         ui_update();
     }
     get_password = FALSE;
@@ -672,7 +620,11 @@ static void
 _inp_rl_linehandler(char* line)
 {
     inp_line = line;
-    if (!line || !*line || get_password) {
+    if (!line || !*line || get_password || in_modal_input) {
+        if (line && !*line && !get_password && !in_modal_input) {
+            free(line);
+            inp_line = NULL;
+        }
         return;
     }
     HISTORY_STATE* history = history_get_history_state();
@@ -681,6 +633,18 @@ _inp_rl_linehandler(char* line)
         add_history(line);
     }
     free(history);
+
+    if (!_inp_slashguard_check()) {
+        char* cmd = inp_line;
+        inp_line = NULL;
+        ProfWin* window = wins_get_current();
+        gboolean cont = cmd_process_input(window, cmd);
+        free(cmd);
+        ui_update();
+        if (!cont) {
+            prof_set_quit();
+        }
+    }
 }
 
 static gboolean shift_tab = FALSE;

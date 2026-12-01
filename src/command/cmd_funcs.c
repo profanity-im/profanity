@@ -5869,7 +5869,6 @@ cmd_inpblock(ProfWin* window, const gchar* const command, gchar** args)
         if (res) {
             cons_show("Input blocking set to %d milliseconds.", intval);
             prefs_set_inpblock(intval);
-            inp_nonblocking(FALSE);
         } else {
             cons_show(err_msg);
         }
