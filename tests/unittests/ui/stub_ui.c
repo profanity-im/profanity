@@ -1094,10 +1094,6 @@ cons_rooms_cache_setting(void)
 {
 }
 void
-cons_inpblock_setting(void)
-{
-}
-void
 cons_winpos_setting(void)
 {
 }

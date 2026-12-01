@@ -484,7 +484,6 @@ plugins_startup_autoloading(void** state)
     usleep(1000 * 500);
     prof_expect_timeout = 30;
     assert_true(prof_output_regex("Profanity"));
-    prof_input("/inpblock timeout 5");
 
     // 4. Assert that the enabled plugin was automatically loaded on startup
     assert_true(prof_output_exact("STARTUP_PLUGIN_INITIALIZED"));

@@ -72,7 +72,6 @@ static gchar* _affiliation_autocomplete(ProfWin* window, const gchar* const inpu
 static gchar* _role_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _resource_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _wintitle_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
-static gchar* _inpblock_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _time_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _receipts_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _reconnect_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
@@ -203,7 +202,6 @@ static Autocomplete occupants_char_ac;
 static Autocomplete time_ac;
 static Autocomplete time_format_ac;
 static Autocomplete resource_ac;
-static Autocomplete inpblock_ac;
 static Autocomplete receipts_ac;
 static Autocomplete reconnect_ac;
 #ifdef HAVE_LIBGPGME
@@ -361,7 +359,6 @@ static Autocomplete* all_acs[] = {
     &time_ac,
     &time_format_ac,
     &resource_ac,
-    &inpblock_ac,
     &receipts_ac,
     &reconnect_ac,
 #ifdef HAVE_LIBGPGME
@@ -936,9 +933,6 @@ cmd_ac_init(void)
     autocomplete_add(resource_ac, "title");
     autocomplete_add(resource_ac, "message");
 
-    autocomplete_add(inpblock_ac, "timeout");
-    autocomplete_add(inpblock_ac, "dynamic");
-
     autocomplete_add(receipts_ac, "send");
     autocomplete_add(receipts_ac, "request");
 
@@ -1295,7 +1289,6 @@ cmd_ac_init(void)
     g_hash_table_insert(ac_funcs, "/executable", _executable_autocomplete);
     g_hash_table_insert(ac_funcs, "/form", _form_autocomplete);
     g_hash_table_insert(ac_funcs, "/help", _help_autocomplete);
-    g_hash_table_insert(ac_funcs, "/inpblock", _inpblock_autocomplete);
     g_hash_table_insert(ac_funcs, "/intype", _intype_autocomplete);
     g_hash_table_insert(ac_funcs, "/invite", _invite_autocomplete);
     g_hash_table_insert(ac_funcs, "/join", _join_autocomplete);
@@ -2804,24 +2797,6 @@ _wintitle_autocomplete(ProfWin* window, const gchar* const input, gboolean previ
     }
 
     found = autocomplete_param_with_ac(input, "/wintitle", wintitle_ac, FALSE, previous);
-    if (found) {
-        return found;
-    }
-
-    return NULL;
-}
-
-static gchar*
-_inpblock_autocomplete(ProfWin* window, const gchar* const input, gboolean previous)
-{
-    char* found = NULL;
-
-    found = autocomplete_param_with_func(input, "/inpblock dynamic", prefs_autocomplete_boolean_choice, previous, NULL);
-    if (found) {
-        return found;
-    }
-
-    found = autocomplete_param_with_ac(input, "/inpblock", inpblock_ac, FALSE, previous);
     if (found) {
         return found;
     }
