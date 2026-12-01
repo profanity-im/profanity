@@ -1582,7 +1582,6 @@ cons_show_ui_prefs(void)
     cons_privileges_setting();
     cons_wintitle_setting();
     cons_presence_setting();
-    cons_inpblock_setting();
     cons_titlebar_setting();
     cons_statusbar_setting();
     cons_mood_setting();
@@ -1785,17 +1784,6 @@ cons_show_chat_prefs(void)
     cons_silence_setting();
 
     cons_alert(NULL);
-}
-
-void
-cons_inpblock_setting(void)
-{
-    cons_show("Input timeout (/inpblock)           : %d milliseconds", prefs_get_inpblock());
-    if (prefs_get_boolean(PREF_INPBLOCK_DYNAMIC)) {
-        cons_show("Dynamic timeout (/inpblock)         : ON");
-    } else {
-        cons_show("Dynamic timeout (/inpblock)         : OFF");
-    }
 }
 
 void

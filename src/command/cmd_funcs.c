@@ -5851,51 +5851,6 @@ cmd_notify(ProfWin* window, const gchar* const command, gchar** args)
 }
 
 gboolean
-cmd_inpblock(ProfWin* window, const gchar* const command, gchar** args)
-{
-    char* subcmd = args[0];
-    char* value = args[1];
-
-    if (g_strcmp0(subcmd, "timeout") == 0) {
-        if (value == NULL) {
-            cons_bad_cmd_usage(command);
-            return TRUE;
-        }
-
-        int intval = 0;
-        auto_char char* err_msg = NULL;
-        gboolean res = strtoi_range(value, &intval, 1, 1000, &err_msg);
-        if (res) {
-            cons_show("Input blocking set to %d milliseconds.", intval);
-            prefs_set_inpblock(intval);
-        } else {
-            cons_show(err_msg);
-        }
-
-        return TRUE;
-    }
-
-    if (g_strcmp0(subcmd, "dynamic") == 0) {
-        if (value == NULL) {
-            cons_bad_cmd_usage(command);
-            return TRUE;
-        }
-
-        if (g_strcmp0(value, "on") != 0 && g_strcmp0(value, "off") != 0) {
-            cons_show("Dynamic must be one of 'on' or 'off'");
-            return TRUE;
-        }
-
-        _cmd_set_boolean_preference(value, "Dynamic input blocking", PREF_INPBLOCK_DYNAMIC);
-        return TRUE;
-    }
-
-    cons_bad_cmd_usage(command);
-
-    return TRUE;
-}
-
-gboolean
 cmd_titlebar(ProfWin* window, const gchar* const command, gchar** args)
 {
     if (g_strcmp0(args[0], "up") == 0) {

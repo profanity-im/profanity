@@ -305,7 +305,6 @@ void cons_reconnect_setting(void);
 void cons_autoping_setting(void);
 void cons_mucping_setting(void);
 void cons_autoconnect_setting(void);
-void cons_inpblock_setting(void);
 void cons_statusbar_setting(void);
 void cons_winpos_setting(void);
 void cons_color_setting(void);
