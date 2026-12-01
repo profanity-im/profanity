@@ -11,7 +11,6 @@
 
 #include <glib.h>
 #include <curl/curl.h>
-#include <pthread.h>
 
 // forward -> ui/win_types.h
 typedef struct prof_win_t ProfWin;
@@ -25,15 +24,11 @@ typedef struct http_upload_t
     gchar* get_url;
     gchar* put_url;
     ProfWin* window;
-    pthread_t worker;
     int cancel;
+    int last_perc;
 } HTTPUpload;
 
-void*
-http_file_put(void* userdata)
-{
-    return NULL;
-}
+void http_upload_start(HTTPUpload* upload) {};
 
 gchar*
 file_mime_type(const gchar* const file_name)
@@ -49,5 +44,6 @@ file_size(int filedes)
 
 void http_upload_cancel_processes(ProfWin* window) {};
 void http_upload_add_upload(HTTPUpload* upload) {};
+void http_upload_free(HTTPUpload* upload) {};
 
 #endif

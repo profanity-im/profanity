@@ -2581,6 +2581,7 @@ _http_upload_response_id_handler(xmpp_stanza_t* const stanza, void* const userda
         } else {
             cons_show_error("Uploading '%s' failed: %s", upload->filename, error_message);
         }
+        http_upload_free(upload);
         return 0;
     }
 
@@ -2614,12 +2615,15 @@ _http_upload_response_id_handler(xmpp_stanza_t* const stanza, void* const userda
                 }
             }
 
-            pthread_create(&(upload->worker), NULL, &http_file_put, upload);
+            http_upload_start(upload);
             http_upload_add_upload(upload);
         } else {
             log_error("Invalid XML in HTTP Upload slot");
+            http_upload_free(upload);
             return 1;
         }
+    } else {
+        http_upload_free(upload);
     }
 
     return 0;

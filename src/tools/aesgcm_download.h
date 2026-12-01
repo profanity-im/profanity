@@ -11,11 +11,6 @@
 #ifndef TOOLS_AESGCM_DOWNLOAD_H
 #define TOOLS_AESGCM_DOWNLOAD_H
 
-#ifdef PLATFORM_CYGWIN
-#define SOCKET int
-#endif
-
-#include <sys/select.h>
 #include <curl/curl.h>
 #include "tools/http_common.h"
 #include "tools/http_download.h"
@@ -29,11 +24,10 @@ typedef struct aesgcm_download_t
     gchar* filename;
     gchar* cmd_template;
     ProfWin* window;
-    pthread_t worker;
     HTTPDownload* http_dl;
 } AESGCMDownload;
 
-void* aesgcm_file_get(void* userdata);
+void aesgcm_download_start(AESGCMDownload* download);
 
 void aesgcm_download_add_download(AESGCMDownload* download);
 

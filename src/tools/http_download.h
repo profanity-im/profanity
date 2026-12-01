@@ -11,11 +11,6 @@
 #ifndef TOOLS_HTTP_DOWNLOAD_H
 #define TOOLS_HTTP_DOWNLOAD_H
 
-#ifdef PLATFORM_CYGWIN
-#define SOCKET int
-#endif
-
-#include <sys/select.h>
 #include <curl/curl.h>
 
 #include "ui/win_types.h"
@@ -30,14 +25,15 @@ typedef struct http_download_t
     gchar* cmd_template;
     curl_off_t bytes_received;
     ProfWin* window;
-    pthread_t worker;
     int cancel;
+    int last_perc;
     gboolean silent;
     gboolean silent_done;
     gboolean return_bytes_received;
 } HTTPDownload;
 
 void* http_file_get(void* userdata);
+void http_download_start(HTTPDownload* download);
 
 void http_download_cancel_processes(ProfWin* window);
 void http_download_add_download(HTTPDownload* download);

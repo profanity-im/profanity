@@ -15,8 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include <errno.h>
-#include <pthread.h>
 #include <glib-unix.h>
 
 #include <readline/readline.h>
@@ -199,9 +197,7 @@ _inp_readline(void)
         return NULL;
     }
 
-    pthread_mutex_unlock(&lock);
     g_main_context_iteration(NULL, TRUE);
-    pthread_mutex_lock(&lock);
 
     if (inp_line && !_inp_slashguard_check()) {
         char* ret = inp_line;

@@ -21,6 +21,7 @@
 
 #include <glib.h>
 #include <glib-unix.h>
+#include <curl/curl.h>
 
 #include "profanity.h"
 #include "common.h"
@@ -32,7 +33,6 @@
 #include "config/preferences.h"
 #include "config/theme.h"
 #include "tools/spellcheck.h"
-#include "config/tlscerts.h"
 #include "command/cmd_defs.h"
 #include "plugins/plugins.h"
 #include "event/client_events.h"
@@ -65,7 +65,6 @@ static void _init(const gchar* const log_level, const gchar* const config_file, 
 static void _shutdown(void);
 static void _connect_default(const gchar* const account);
 
-pthread_mutex_t lock;
 static gboolean force_quit = FALSE;
 
 static GMainLoop* main_loop = NULL;
@@ -306,12 +305,7 @@ _init(const gchar* const log_level, const gchar* const config_file, const gchar*
     g_unix_signal_add(SIGTERM, _sigterm_cb, NULL);
     g_unix_signal_add(SIGHUP, _sigterm_cb, NULL);
     _timers_init();
-    if (pthread_mutex_init(&lock, NULL) != 0) {
-        log_error("Mutex init failed");
-        exit(1);
-    }
 
-    pthread_mutex_lock(&lock);
     files_create_directories();
     log_level_t prof_log_level;
     log_level_from_string(log_level, &prof_log_level);
@@ -358,6 +352,8 @@ _init(const gchar* const log_level, const gchar* const config_file, const gchar*
 #ifdef HAVE_TRAY
     tray_init();
 #endif
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+    prof_add_shutdown_routine(curl_global_cleanup);
     ui_resize();
 }
 

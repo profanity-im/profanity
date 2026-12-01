@@ -9476,7 +9476,7 @@ _url_aesgcm_method(ProfWin* window, const char* cmd_template, gchar* url, gchar*
     }
     download->window = window;
 
-    pthread_create(&(download->worker), NULL, &aesgcm_file_get, download);
+    aesgcm_download_start(download);
     aesgcm_download_add_download(download);
 }
 #endif
@@ -9495,7 +9495,7 @@ _download_install_plugin(ProfWin* window, gchar* url, gchar* path)
     download->window = window;
     download->silent = TRUE;
 
-    pthread_create(&(download->worker), NULL, &plugin_download_install, download);
+    plugin_download_start(download);
     plugin_download_add_download(download);
     return TRUE;
 }
@@ -9514,7 +9514,7 @@ _url_http_method(ProfWin* window, const char* cmd_template, gchar* url, gchar* p
     download->window = window;
     download->silent = FALSE;
 
-    pthread_create(&(download->worker), NULL, &http_file_get, download);
+    http_download_start(download);
     http_download_add_download(download);
 }
 
