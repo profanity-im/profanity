@@ -10,11 +10,11 @@
 #ifndef BOOKMARK_IGNORE_H
 #define BOOKMARK_IGNORE_H
 
-typedef struct bookmark_t Bookmark;
+struct bookmark_t;
 
 void bookmark_ignore_on_connect(const gchar* const barejid);
 void bookmark_ignore_on_disconnect(void);
-gboolean bookmark_ignored(Bookmark* bookmark);
+gboolean bookmark_ignored(struct bookmark_t* bookmark);
 gchar** bookmark_ignore_list(gsize* len);
 void bookmark_ignore_add(const gchar* const barejid);
 void bookmark_ignore_remove(const gchar* const barejid);
