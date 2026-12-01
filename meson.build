@@ -88,6 +88,9 @@ if is_debug
   if cc.has_argument('-Wlogical-op')
     add_project_arguments('-Wlogical-op', language: 'c')
   endif
+  if cc.has_argument('-Werror=typedef-redefinition')
+    add_project_arguments('-Werror=typedef-redefinition', language: 'c')
+  endif
   if cc.get_id() == 'gcc'
      analyzer_args += '-fanalyzer'
   endif
