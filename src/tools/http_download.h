@@ -20,7 +20,6 @@ typedef struct http_download_t
 {
     gchar* id;
     gchar* url;
-    gchar* display_url;
     gchar* filename;
     gchar* cmd_template;
     curl_off_t bytes_received;
@@ -28,11 +27,9 @@ typedef struct http_download_t
     int cancel;
     int last_perc;
     gboolean silent;
-    gboolean silent_done;
-    gboolean return_bytes_received;
 } HTTPDownload;
 
-void* http_file_get(void* userdata);
+void http_file_get(HTTPDownload* download);
 void http_download_start(HTTPDownload* download);
 
 void http_download_cancel_processes(ProfWin* window);

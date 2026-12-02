@@ -20,12 +20,12 @@ typedef struct http_download_t
     gboolean silent;
 } HTTPDownload;
 
-void*
-http_file_get(void* userdata)
-{
-    return NULL;
-}
+void http_file_get(HTTPDownload* download);
+void http_download_start(HTTPDownload* download);
+void http_download_cancel_processes(ProfWin* window);
+void http_download_add_download(HTTPDownload* download);
 
+void http_file_get(HTTPDownload* download) {};
 void http_download_start(HTTPDownload* download) {};
 void http_download_cancel_processes(ProfWin* window) {};
 void http_download_add_download(HTTPDownload* download) {};
