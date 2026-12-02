@@ -20,6 +20,7 @@
 #include <gio/gio.h>
 #include <errno.h>
 
+#include "log.h"
 #include "event/client_events.h"
 #include "tools/http_download.h"
 #include "config/cafile.h"
@@ -27,6 +28,10 @@
 #include "ui/ui.h"
 #include "ui/window.h"
 #include "common.h"
+
+#ifdef HAVE_OMEMO
+#include "omemo/omemo.h"
+#endif
 
 GSList* download_processes = NULL;
 
@@ -127,7 +132,6 @@ _download_cleanup(gpointer user_data)
     download_processes = g_slist_remove(download_processes, download);
     g_free(download->filename);
     g_free(download->url);
-    g_free(download->display_url);
     g_free(download->id);
     g_free(download);
     return G_SOURCE_REMOVE;
@@ -154,16 +158,13 @@ _xferinfo(void* userdata, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultot
     }
 
     if (!download->silent) {
-        const char* url = download->display_url ? download->display_url : download->url;
         if (dlnow == dltotal && dltotal > 0) {
-            if (!download->silent_done) {
-                _post_download_ui_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
-                                         "Downloading '%s': done", url);
-            }
+            _post_download_ui_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
+                                     "Downloading '%s': done", download->url);
         } else if (dlperc != (unsigned int)download->last_perc) {
             download->last_perc = dlperc;
             _post_download_ui_update(download->window, download->id, THEME_DEFAULT, 0,
-                                     "Downloading '%s': %d%%", url, dlperc);
+                                     "Downloading '%s': %d%%", download->url, dlperc);
         }
     }
 
@@ -178,12 +179,9 @@ _older_progress(void* p, double dltotal, double dlnow, double ultotal, double ul
 }
 #endif
 
-void*
-http_file_get(void* userdata)
+void
+http_file_get(HTTPDownload* download)
 {
-    HTTPDownload* download = (HTTPDownload*)userdata;
-    ssize_t* ret = NULL;
-
     auto_gchar gchar* err = NULL;
 
     CURL* curl;
@@ -193,18 +191,49 @@ http_file_get(void* userdata)
     download->bytes_received = 0;
     download->last_perc = 0;
 
-    const gchar* display_url = download->display_url ? download->display_url : download->url;
     if (!download->silent) {
         _post_download_ui_print(download->window, download->id, THEME_DEFAULT,
-                                "Downloading '%s': 0%%", display_url);
+                                "Downloading '%s': 0%%", download->url);
     }
 
-    FILE* outfh = fopen(download->filename, "wb");
+    gboolean is_aesgcm = g_str_has_prefix(download->url, "aesgcm://");
+    auto_char char* https_url = NULL;
+    auto_char char* fragment = NULL;
+    auto_gchar gchar* tmpname = NULL;
+
+#ifdef HAVE_OMEMO
+    if (is_aesgcm) {
+        if (omemo_parse_aesgcm_url(download->url, &https_url, &fragment) != 0) {
+            _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                     "Download failed: Cannot parse URL '%s'.", download->url);
+            goto out;
+        }
+
+        auto_gfd gint tmpfd = g_file_open_tmp("profanity.XXXXXX", &tmpname, NULL);
+        if (tmpfd == -1) {
+            _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                     "Downloading '%s' failed: Unable to create "
+                                     "temporary ciphertext file for writing (%s).",
+                                     download->url, g_strerror(errno));
+            goto out;
+        }
+    }
+#else
+    if (is_aesgcm) {
+        _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                 "Downloading '%s' failed: Profanity was built without OMEMO support.",
+                                 download->url);
+        goto out;
+    }
+#endif
+
+    const char* write_path = is_aesgcm ? tmpname : download->filename;
+    FILE* outfh = fopen(write_path, "wb");
     if (outfh == NULL) {
         _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
                                  "Downloading '%s' failed: Unable to open "
                                  "output file at '%s' for writing (%s).",
-                                 download->url, download->filename,
+                                 download->url, write_path,
                                  g_strerror(errno));
         goto out;
     }
@@ -220,7 +249,8 @@ http_file_get(void* userdata)
 
     curl = curl_easy_init();
 
-    curl_easy_setopt(curl, CURLOPT_URL, download->url);
+    const char* fetch_url = is_aesgcm ? https_url : download->url;
+    curl_easy_setopt(curl, CURLOPT_URL, fetch_url);
 
 #if LIBCURL_VERSION_NUM >= 0x072000
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, _xferinfo);
@@ -266,30 +296,67 @@ http_file_get(void* userdata)
 
     g_free(cafile);
     g_free(cert_path);
+
     if (err) {
+        if (is_aesgcm && tmpname) {
+            remove(tmpname);
+        }
         if (download->cancel) {
             _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
                                      "Downloading '%s' failed: "
                                      "Download was canceled",
-                                     display_url);
+                                     download->url);
         } else {
             _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
                                      "Downloading '%s' failed: %s",
-                                     display_url, err);
+                                     download->url, err);
         }
     } else {
+#ifdef HAVE_OMEMO
+        if (is_aesgcm) {
+            FILE* tmpfh = fopen(tmpname, "rb");
+            if (tmpfh == NULL) {
+                _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                         "Downloading '%s' failed: Unable to open "
+                                         "temporary file at '%s' for reading (%s).",
+                                         download->url, tmpname, g_strerror(errno));
+                remove(tmpname);
+                goto out;
+            }
+
+            FILE* destfh = fopen(download->filename, "wb");
+            if (destfh == NULL) {
+                _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                         "Downloading '%s' failed: Unable to open "
+                                         "output file at '%s' for writing (%s).",
+                                         download->url, download->filename, g_strerror(errno));
+                fclose(tmpfh);
+                remove(tmpname);
+                goto out;
+            }
+
+            gcry_error_t crypt_res = omemo_decrypt_file(tmpfh, destfh, download->bytes_received, fragment);
+            fclose(tmpfh);
+            fclose(destfh);
+            remove(tmpname);
+
+            if (crypt_res != GPG_ERR_NO_ERROR) {
+                _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
+                                         "Downloading '%s' failed: Failed to decrypt file (%s).",
+                                         download->url, gcry_strerror(crypt_res));
+                log_error("OMEMO: AESGCM download file integrity check failed for '%s': %s",
+                          download->url, gcry_strerror(crypt_res));
+                remove(download->filename);
+                goto out;
+            }
+        }
+#endif
         if (!download->cancel) {
-            if (!download->silent && !download->silent_done) {
+            if (!download->silent) {
                 _post_download_ui_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
                                          "Downloading '%s': done\nSaved to '%s'",
-                                         display_url, download->filename);
+                                         download->url, download->filename);
                 _post_mark_received(download->window, download->id);
-            }
-            if (download->return_bytes_received) {
-                ret = g_malloc(sizeof(*ret));
-                if (ret) {
-                    *ret = download->bytes_received;
-                }
             }
         }
     }
@@ -304,7 +371,7 @@ http_file_get(void* userdata)
             _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
                                      "Downloading '%s' failed: Unable to call "
                                      "command '%s' with file at '%s' (%s).",
-                                     display_url,
+                                     download->url,
                                      download->cmd_template,
                                      download->filename,
                                      "TODO: Log the error");
@@ -317,8 +384,6 @@ http_file_get(void* userdata)
 out:
 
     g_main_context_invoke(NULL, _download_cleanup, download);
-
-    return ret;
 }
 
 static void
