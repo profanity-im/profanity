@@ -76,9 +76,6 @@ static gboolean
 _session_process_events_cb(gpointer user_data)
 {
     session_process_events();
-#ifdef HAVE_TRAY
-    tray_update();
-#endif
     return G_SOURCE_CONTINUE;
 }
 
