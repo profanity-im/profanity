@@ -89,7 +89,6 @@ _session_process_events_cb(gpointer user_data)
     }
 
     session_process_events();
-    ui_update();
 #ifdef HAVE_TRAY
     tray_update();
 #endif
@@ -122,7 +121,6 @@ _startup_commands_runner(gpointer user_data)
         }
     }
 
-    ui_update();
     p_startup_commands = NULL;
     startup_commands_id = 0;
     return G_SOURCE_REMOVE;

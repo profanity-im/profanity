@@ -55,7 +55,6 @@ _on_plugin_download_complete(GObject* source_object, GAsyncResult* res, gpointer
     g_free(d->path);
     g_free(d->https_url);
     g_slice_free(struct plugin_install_data, d);
-    ui_update();
 }
 
 static void

@@ -1944,6 +1944,8 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
             wattroff(window->layout->win, theme_attrs(theme_item));
         }
     }
+
+    ui_queue_update();
 }
 
 static void
@@ -2116,6 +2118,7 @@ win_redraw(ProfWin* window)
     }
 
     _in_redraw = FALSE;
+    ui_queue_update();
 }
 
 void

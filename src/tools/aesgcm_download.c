@@ -44,7 +44,6 @@ _aesgcm_ui_update(gpointer user_data)
     g_free(d->id);
     g_free(d->msg);
     g_slice_free(struct aesgcm_ui_update_data, d);
-    ui_update();
     return G_SOURCE_REMOVE;
 }
 

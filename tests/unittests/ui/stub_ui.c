@@ -145,6 +145,11 @@ ui_sigwinch_handler(int sig)
 {
 }
 
+void
+ui_queue_update(void)
+{
+}
+
 unsigned long
 ui_get_idle_time(void)
 {
