@@ -27,6 +27,10 @@
 #include "xmpp/roster_list.h"
 #include "tools/http_upload.h"
 
+#ifdef HAVE_TRAY
+#include "ui/tray.h"
+#endif
+
 #ifdef HAVE_OMEMO
 #include "omemo/omemo.h"
 #endif
@@ -351,6 +355,9 @@ wins_set_current_by_num(int i)
                 status_bar_active(1, conswin->type, "console");
             }
         }
+#ifdef HAVE_TRAY
+        tray_update();
+#endif
     }
 }
 
@@ -572,6 +579,9 @@ wins_close_by_num(int i)
         g_hash_table_remove(windows, GINT_TO_POINTER(i));
         _wins_htable_update();
         status_bar_inactive(i);
+#ifdef HAVE_TRAY
+        tray_update();
+#endif
     }
 }
 

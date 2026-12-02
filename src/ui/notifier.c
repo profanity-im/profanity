@@ -30,6 +30,9 @@
 #include "log.h"
 #include "ui/ui.h"
 #include "ui/window_list.h"
+#ifdef HAVE_TRAY
+#include "ui/tray.h"
+#endif
 #include "xmpp/avatar.h"
 #include "xmpp/muc.h"
 #include "xmpp/xmpp.h"
@@ -249,6 +252,10 @@ notify_message(const gchar* const name, const gchar* const barejid, int num, con
     log_debug("Attempting notification: %s", message->str);
     _notify(message->str, 10000, "incoming message", avatar_path);
     g_string_free(message, TRUE);
+
+#ifdef HAVE_TRAY
+    tray_update();
+#endif
 }
 
 void
@@ -270,6 +277,10 @@ notify_room_message(const gchar* const nick, const gchar* const room, int num, c
     _notify(message->str, 10000, "incoming message", avatar_path);
 
     g_string_free(message, TRUE);
+
+#ifdef HAVE_TRAY
+    tray_update();
+#endif
 }
 
 void
