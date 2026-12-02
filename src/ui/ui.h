@@ -40,6 +40,7 @@ void ui_suspend(void);
 void ui_resume(void);
 void ui_load_colours(void);
 void ui_update(void);
+void ui_queue_update(void);
 void ui_redraw(void);
 void ui_resize(void);
 void ui_focus_win(ProfWin* window);

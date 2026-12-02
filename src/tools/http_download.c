@@ -47,7 +47,6 @@ _download_ui_update(gpointer user_data)
     g_free(d->id);
     g_free(d->msg);
     g_slice_free(struct download_ui_update_data, d);
-    ui_update();
     return G_SOURCE_REMOVE;
 }
 
@@ -76,7 +75,6 @@ _download_ui_print(gpointer user_data)
     g_free(d->id);
     g_free(d->msg);
     g_slice_free(struct download_ui_update_data, d);
-    ui_update();
     return G_SOURCE_REMOVE;
 }
 
@@ -110,7 +108,6 @@ _mark_received(gpointer user_data)
     win_mark_received(d->window, d->id);
     g_free(d->id);
     g_slice_free(struct mark_received_data, d);
-    ui_update();
     return G_SOURCE_REMOVE;
 }
 

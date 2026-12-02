@@ -56,7 +56,6 @@ _upload_progress(gpointer user_data)
     g_free(d->put_url);
     g_free(d->msg);
     g_slice_free(struct upload_progress_data, d);
-    ui_update();
     return G_SOURCE_REMOVE;
 }
 
@@ -87,7 +86,6 @@ _upload_initial_print(gpointer user_data)
     g_free(d->put_url);
     g_free(d->msg);
     g_slice_free(struct upload_initial_print_data, d);
-    ui_update();
     return G_SOURCE_REMOVE;
 }
 
@@ -221,7 +219,6 @@ http_upload_free(HTTPUpload* upload)
     g_free(upload->cookie);
     g_free(upload->expires);
     g_free(upload);
-    ui_update();
 }
 
 static void
