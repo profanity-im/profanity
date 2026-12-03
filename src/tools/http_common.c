@@ -15,12 +15,17 @@
 #include <gio/gio.h>
 
 #include "tools/http_common.h"
+#include "ui/window_list.h"
 
 #define FALLBACK_MSG ""
 
 void
 http_print_transfer_update(ProfWin* window, gchar* id, theme_item_t theme_item, int flags, const gchar* fmt, ...)
 {
+    if (!wins_is_valid(window)) {
+        return;
+    }
+
     va_list args;
 
     va_start(args, fmt);
@@ -40,6 +45,10 @@ http_print_transfer_update(ProfWin* window, gchar* id, theme_item_t theme_item, 
 void
 http_print_transfer(ProfWin* window, gchar* id, theme_item_t theme_item, const gchar* fmt, ...)
 {
+    if (!wins_is_valid(window)) {
+        return;
+    }
+
     va_list args;
 
     va_start(args, fmt);

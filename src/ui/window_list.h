@@ -55,6 +55,7 @@ int wins_get_num(ProfWin* window);
 int wins_get_current_num(void);
 void wins_close_by_num(int i);
 gboolean wins_is_current(ProfWin* window);
+gboolean wins_is_valid(ProfWin* window);
 gboolean wins_do_notify_remind(void);
 int wins_get_total_unread(void);
 void wins_resize_all(void);

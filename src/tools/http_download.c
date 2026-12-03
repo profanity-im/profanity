@@ -27,6 +27,7 @@
 #include "config/preferences.h"
 #include "ui/ui.h"
 #include "ui/window.h"
+#include "ui/window_list.h"
 #include "common.h"
 
 #ifdef HAVE_OMEMO
@@ -48,7 +49,9 @@ static gboolean
 _download_ui_update(gpointer user_data)
 {
     struct download_ui_update_data* d = user_data;
-    http_print_transfer_update(d->window, d->id, d->theme, d->flags, "%s", d->msg);
+    if (wins_is_valid(d->window)) {
+        http_print_transfer_update(d->window, d->id, d->theme, d->flags, "%s", d->msg);
+    }
     g_free(d->id);
     g_free(d->msg);
     g_slice_free(struct download_ui_update_data, d);
@@ -76,7 +79,9 @@ static gboolean
 _download_ui_print(gpointer user_data)
 {
     struct download_ui_update_data* d = user_data;
-    http_print_transfer(d->window, d->id, d->theme, "%s", d->msg);
+    if (wins_is_valid(d->window)) {
+        http_print_transfer(d->window, d->id, d->theme, "%s", d->msg);
+    }
     g_free(d->id);
     g_free(d->msg);
     g_slice_free(struct download_ui_update_data, d);
@@ -110,7 +115,9 @@ static gboolean
 _mark_received(gpointer user_data)
 {
     struct mark_received_data* d = user_data;
-    win_mark_received(d->window, d->id);
+    if (wins_is_valid(d->window)) {
+        win_mark_received(d->window, d->id);
+    }
     g_free(d->id);
     g_slice_free(struct mark_received_data, d);
     return G_SOURCE_REMOVE;
@@ -133,6 +140,7 @@ _download_cleanup(gpointer user_data)
     g_free(download->filename);
     g_free(download->url);
     g_free(download->id);
+    g_free(download->cmd_template);
     g_free(download);
     return G_SOURCE_REMOVE;
 }
@@ -183,11 +191,17 @@ void
 http_file_get(HTTPDownload* download)
 {
     auto_gchar gchar* err = NULL;
+    auto_char char* https_url = NULL;
+    auto_char char* fragment = NULL;
+    auto_gchar gchar* tmpname = NULL;
 
     CURL* curl;
     CURLcode res;
 
-    download->cancel = 0;
+    if (g_atomic_int_get(&download->cancel)) {
+        goto out;
+    }
+
     download->bytes_received = 0;
     download->last_perc = 0;
 
@@ -197,9 +211,6 @@ http_file_get(HTTPDownload* download)
     }
 
     gboolean is_aesgcm = g_str_has_prefix(download->url, "aesgcm://");
-    auto_char char* https_url = NULL;
-    auto_char char* fragment = NULL;
-    auto_gchar gchar* tmpname = NULL;
 
 #ifdef HAVE_OMEMO
     if (is_aesgcm) {
@@ -297,20 +308,21 @@ http_file_get(HTTPDownload* download)
     g_free(cafile);
     g_free(cert_path);
 
-    if (err) {
+    if (err || g_atomic_int_get(&download->cancel)) {
         if (is_aesgcm && tmpname) {
             remove(tmpname);
         }
-        if (download->cancel) {
-            _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
-                                     "Downloading '%s' failed: "
-                                     "Download was canceled",
-                                     download->url);
+        if (download->filename) {
+            remove(download->filename);
+        }
+        if (g_atomic_int_get(&download->cancel)) {
+            log_info("Download '%s' canceled", download->url);
         } else {
             _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
                                      "Downloading '%s' failed: %s",
                                      download->url, err);
         }
+        goto out;
     } else {
 #ifdef HAVE_OMEMO
         if (is_aesgcm) {
@@ -351,7 +363,7 @@ http_file_get(HTTPDownload* download)
             }
         }
 #endif
-        if (!download->cancel) {
+        if (!g_atomic_int_get(&download->cancel)) {
             if (!download->silent) {
                 _post_download_ui_update(download->window, download->id, THEME_ONLINE, ENTRY_COMPLETED,
                                          "Downloading '%s': done\nSaved to '%s'",
@@ -361,7 +373,7 @@ http_file_get(HTTPDownload* download)
         }
     }
 
-    if (download->cmd_template != NULL) {
+    if (!g_atomic_int_get(&download->cancel) && download->cmd_template != NULL) {
         gchar** argv = format_call_external_argv(download->cmd_template,
                                                  download->url,
                                                  download->filename);
@@ -378,7 +390,7 @@ http_file_get(HTTPDownload* download)
         }
 
         g_strfreev(argv);
-        g_free(download->cmd_template);
+        g_clear_pointer(&download->cmd_template, g_free);
     }
 
 out:
@@ -410,8 +422,7 @@ http_download_cancel_processes(ProfWin* window)
     while (download_process) {
         HTTPDownload* download = download_process->data;
         if (download->window == window) {
-            download->cancel = 1;
-            break;
+            g_atomic_int_set(&download->cancel, 1);
         }
         download_process = g_slist_next(download_process);
     }
