@@ -1329,9 +1329,10 @@ _vcard_photo_result(xmpp_stanza_t* const stanza, void* userdata)
     if (data->open) {
         auto_gchar gchar* cmdtemplate = prefs_get_string(PREF_VCARD_PHOTO_CMD);
         auto_gcharv gchar** argv = format_call_external_argv(cmdtemplate, NULL, filename->str);
+        auto_gerror GError* error = NULL;
 
-        if (!call_external(argv)) {
-            cons_show_error("Unable to execute command");
+        if (!call_external(argv, &error)) {
+            cons_show_error("Unable to execute '%s': %s", cmdtemplate, PROF_GERROR_MESSAGE(error));
         }
     }
 
