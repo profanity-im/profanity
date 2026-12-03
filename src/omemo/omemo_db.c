@@ -26,7 +26,7 @@
 #include "omemo/store.h"
 #include "omemo/omemo_db.h"
 
-#define OMEMO_DB_VERSION 1
+#define OMEMO_DB_VERSION 2
 
 static sqlite3* omemo_db = NULL;
 
@@ -56,6 +56,78 @@ static sqlite3_stmt* stmt_remove_verified;
 
 static sqlite3_stmt* stmt_save_device;
 static sqlite3_stmt* stmt_load_all_devices;
+
+static gboolean
+_migrate_to_v2(void)
+{
+    // Check if table already has the 'id' column
+    sqlite3_stmt* info_stmt = NULL;
+    if (sqlite3_prepare_v2(omemo_db, "PRAGMA table_info(omemo_identity);", -1, &info_stmt, NULL) != SQLITE_OK) {
+        log_error("[OMEMO][DB] Failed to inspect omemo_identity table info");
+        return FALSE;
+    }
+
+    gboolean has_id = FALSE;
+    while (sqlite3_step(info_stmt) == SQLITE_ROW) {
+        const unsigned char* col_name = sqlite3_column_text(info_stmt, 1);
+        if (col_name && g_strcmp0((const char*)col_name, "id") == 0) {
+            has_id = TRUE;
+            break;
+        }
+    }
+    sqlite3_finalize(info_stmt);
+
+    if (has_id) {
+        return prof_db_set_version(omemo_db, 2);
+    }
+
+    log_info("[OMEMO][DB] Migrating omemo_identity to v2 schema");
+
+    if (!prof_db_begin(omemo_db)) {
+        log_error("[OMEMO][DB] Failed to begin transaction for v2 migration");
+        return FALSE;
+    }
+
+    const char* const sql_statements[] = {
+        "CREATE TABLE IF NOT EXISTS omemo_identity_v2 ("
+        "id INTEGER PRIMARY KEY CHECK (id = 1), "
+        "device_id INTEGER NOT NULL, "
+        "registration_id INTEGER NOT NULL, "
+        "public_key BLOB NOT NULL, "
+        "private_key BLOB NOT NULL);",
+
+        "INSERT OR IGNORE INTO omemo_identity_v2 (id, device_id, registration_id, public_key, private_key) "
+        "SELECT 1, device_id, registration_id, public_key, private_key "
+        "FROM omemo_identity "
+        "WHERE length(public_key) > 0 AND length(private_key) > 0 "
+        "LIMIT 1;",
+
+        "DROP TABLE omemo_identity;",
+
+        "ALTER TABLE omemo_identity_v2 RENAME TO omemo_identity;",
+    };
+
+    for (gsize i = 0; i < G_N_ELEMENTS(sql_statements); i++) {
+        if (!prof_db_exec(omemo_db, sql_statements[i])) {
+            log_error("[OMEMO][DB] Error executing v2 migration statement: %s", sql_statements[i]);
+            goto cleanup;
+        }
+    }
+
+    if (!prof_db_set_version(omemo_db, 2)) {
+        goto cleanup;
+    }
+
+    if (!prof_db_commit(omemo_db)) {
+        goto cleanup;
+    }
+
+    return TRUE;
+
+cleanup:
+    prof_db_rollback(omemo_db);
+    return FALSE;
+}
 
 static gboolean
 _init_tables(void)
@@ -111,6 +183,11 @@ _init_tables(void)
     } else if (version > OMEMO_DB_VERSION) {
         log_error("[OMEMO][DB] Database version %d is newer than supported version %d", version, OMEMO_DB_VERSION);
         return FALSE;
+    } else if (version < OMEMO_DB_VERSION) {
+        if (version < 2 && !_migrate_to_v2()) {
+            log_error("[OMEMO][DB] Failed to migrate database to version 2");
+            return FALSE;
+        }
     }
 
     return TRUE;
