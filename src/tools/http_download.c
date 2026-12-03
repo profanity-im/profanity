@@ -378,15 +378,14 @@ http_file_get(HTTPDownload* download)
                                                  download->url,
                                                  download->filename);
 
-        // TODO: Log the error.
-        if (!call_external(argv)) {
+        auto_gerror GError* error = NULL;
+        if (!call_external(argv, &error)) {
             _post_download_ui_update(download->window, download->id, THEME_ERROR, ENTRY_ERROR,
-                                     "Downloading '%s' failed: Unable to call "
-                                     "command '%s' with file at '%s' (%s).",
+                                     "Downloaded '%s' to '%s', but failed to execute '%s': %s",
                                      download->url,
-                                     download->cmd_template,
                                      download->filename,
-                                     "TODO: Log the error");
+                                     download->cmd_template,
+                                     PROF_GERROR_MESSAGE(error));
         }
 
         g_strfreev(argv);

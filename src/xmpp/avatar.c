@@ -469,9 +469,10 @@ _avatar_request_item_result_handler(xmpp_stanza_t* const stanza, void* const use
             cons_show_error("No default `avatar open` command found in executables preferences.");
         } else {
             auto_gcharv gchar** argv = format_call_external_argv(cmdtemplate, NULL, filename->str);
+            auto_gerror GError* error = NULL;
 
-            if (!call_external(argv)) {
-                cons_show_error("Unable to display avatar: check the logs for more information.");
+            if (!call_external(argv, &error)) {
+                cons_show_error("Unable to display avatar with '%s': %s", cmdtemplate, PROF_GERROR_MESSAGE(error));
             }
         }
 
