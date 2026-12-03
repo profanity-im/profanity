@@ -738,6 +738,115 @@ out:
     SIGNAL_UNREF(identity_key);
 }
 
+void
+omemo_show_encryption_warnings(ProfWin* win)
+{
+    if (!win) {
+        return;
+    }
+
+    win_println(win, THEME_ERROR, "!", "This message cannot be encrypted for any recipient.");
+
+    GList* recipients = NULL;
+    if (win->type == WIN_MUC) {
+        ProfMucWin* mucwin = (ProfMucWin*)win;
+        GList* members = muc_members(mucwin->roomjid);
+        GList* iter;
+        for (iter = members; iter != NULL; iter = iter->next) {
+            auto_jid Jid* jidp = jid_create(iter->data);
+            recipients = g_list_append(recipients, g_strdup(jidp->barejid));
+        }
+        g_list_free(members);
+    } else if (win->type == WIN_CHAT) {
+        ProfChatWin* chatwin = (ProfChatWin*)win;
+        recipients = g_list_append(recipients, g_strdup(chatwin->barejid));
+    } else {
+        return;
+    }
+
+    GList* rec_iter;
+    for (rec_iter = recipients; rec_iter != NULL; rec_iter = rec_iter->next) {
+        GList* untrusted = omemo_get_jid_untrusted_fingerprints(rec_iter->data);
+        if (untrusted) {
+            win_println(win, THEME_ERROR, "!", "Untrusted OMEMO fingerprints for %s:", (char*)rec_iter->data);
+            GList* fp_iter;
+            for (fp_iter = untrusted; fp_iter != NULL; fp_iter = fp_iter->next) {
+                char* formatted = omemo_format_fingerprint(fp_iter->data);
+                win_println(win, THEME_ERROR, "!", "  - %s", formatted);
+                g_free(formatted);
+            }
+            win_println(win, THEME_ERROR, "!", "Use \"/omemo trust %s <fingerprint>\" to trust them.", (char*)rec_iter->data);
+            g_list_free_full(untrusted, g_free);
+        }
+    }
+    g_list_free_full(recipients, g_free);
+
+    win_println(win, THEME_ERROR, "!", "It could also be that key bundles have not been received. Try \"/omemo end\", then \"/omemo start\".");
+}
+
+gboolean
+omemo_can_encrypt(ProfWin* win)
+{
+    if (!win || !omemo_loaded()) {
+        return FALSE;
+    }
+
+    GList* recipients = NULL;
+    if (win->type == WIN_MUC) {
+        ProfMucWin* mucwin = (ProfMucWin*)win;
+        GList* members = muc_members(mucwin->roomjid);
+        GList* iter;
+        for (iter = members; iter != NULL; iter = iter->next) {
+            auto_jid Jid* jidp = jid_create(iter->data);
+            recipients = g_list_append(recipients, g_strdup(jidp->barejid));
+        }
+        g_list_free(members);
+    } else if (win->type == WIN_CHAT) {
+        ProfChatWin* chatwin = (ProfChatWin*)win;
+        recipients = g_list_append(recipients, g_strdup(chatwin->barejid));
+    } else {
+        return FALSE;
+    }
+
+    gboolean can_encrypt_any = FALSE;
+    GList* rec_iter;
+    for (rec_iter = recipients; rec_iter != NULL; rec_iter = rec_iter->next) {
+        const char* recipient_jid = rec_iter->data;
+        GList* device_ids = g_hash_table_lookup(omemo_ctx.device_list, recipient_jid);
+        GList* dev_iter;
+        for (dev_iter = device_ids; dev_iter != NULL; dev_iter = dev_iter->next) {
+            uint32_t dev_id = GPOINTER_TO_UINT(dev_iter->data);
+            if (equals_our_barejid(recipient_jid) && dev_id == omemo_ctx.device_id) {
+                continue;
+            }
+
+            if (_omemo_has_session(recipient_jid, dev_id)) {
+                GHashTable* known_identities = g_hash_table_lookup(omemo_ctx.known_devices, recipient_jid);
+                if (known_identities) {
+                    GHashTableIter id_iter;
+                    gpointer key, value;
+                    g_hash_table_iter_init(&id_iter, known_identities);
+                    while (g_hash_table_iter_next(&id_iter, &key, &value)) {
+                        if (dev_id == GPOINTER_TO_UINT(value) && omemo_is_trusted_identity(recipient_jid, key)) {
+                            can_encrypt_any = TRUE;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (can_encrypt_any) {
+                break;
+            }
+        }
+        if (can_encrypt_any) {
+            break;
+        }
+    }
+
+    g_list_free_full(recipients, g_free);
+    return can_encrypt_any;
+}
+
 gchar*
 omemo_on_message_send(ProfWin* win, const gchar* const message, gboolean request_receipt, gboolean muc, const gchar* const replace_id)
 {
@@ -754,7 +863,7 @@ omemo_on_message_send(ProfWin* win, const gchar* const message, gboolean request
     size_t ciphertext_len, tag_len;
 
     ciphertext_len = strlen(message);
-    ciphertext = malloc(ciphertext_len);
+    ciphertext = g_malloc(ciphertext_len);
     if (!ciphertext) {
         goto out;
     }
@@ -863,47 +972,12 @@ omemo_on_message_send(ProfWin* win, const gchar* const message, gboolean request
         }
     }
 
-    g_list_free_full(recipients, free);
+    g_list_free_full(recipients, g_free);
 
     // Don't send the message if no key could be encrypted.
     // (Since none of the recipients would be able to read the message.)
     if (keys == NULL) {
-        win_println(win, THEME_ERROR, "!", "This message cannot be encrypted for any recipient.");
-
-        // Check for untrusted fingerprints for each recipient
-        GList* recipients = NULL;
-        if (muc) {
-            ProfMucWin* mucwin = (ProfMucWin*)win;
-            GList* members = muc_members(mucwin->roomjid);
-            GList* iter;
-            for (iter = members; iter != NULL; iter = iter->next) {
-                auto_jid Jid* jidp = jid_create(iter->data);
-                recipients = g_list_append(recipients, g_strdup(jidp->barejid));
-            }
-            g_list_free(members);
-        } else {
-            ProfChatWin* chatwin = (ProfChatWin*)win;
-            recipients = g_list_append(recipients, g_strdup(chatwin->barejid));
-        }
-
-        GList* rec_iter;
-        for (rec_iter = recipients; rec_iter != NULL; rec_iter = rec_iter->next) {
-            GList* untrusted = omemo_get_jid_untrusted_fingerprints(rec_iter->data);
-            if (untrusted) {
-                win_println(win, THEME_ERROR, "!", "Untrusted OMEMO fingerprints for %s:", (char*)rec_iter->data);
-                GList* fp_iter;
-                for (fp_iter = untrusted; fp_iter != NULL; fp_iter = fp_iter->next) {
-                    char* formatted = omemo_format_fingerprint(fp_iter->data);
-                    win_println(win, THEME_ERROR, "!", "  - %s", formatted);
-                    g_free(formatted);
-                }
-                win_println(win, THEME_ERROR, "!", "Use \"/omemo trust %s <fingerprint>\" to trust them.", (char*)rec_iter->data);
-                g_list_free_full(untrusted, free);
-            }
-        }
-        g_list_free_full(recipients, free);
-
-        win_println(win, THEME_ERROR, "!", "It could also be that key bundles have not been received. Try \"/omemo end\", then \"/omemo start\".");
+        omemo_show_encryption_warnings(win);
         goto out;
     }
 
@@ -1419,7 +1493,7 @@ _omemo_fingerprint(ec_public_key* identity, gboolean formatted)
 static unsigned char*
 _omemo_fingerprint_decode(const char* const fingerprint, size_t* len)
 {
-    unsigned char* output = malloc(strlen(fingerprint) / 2 + 1);
+    unsigned char* output = g_malloc(strlen(fingerprint) / 2 + 1);
     if (!output) {
         *len = 0;
         return NULL;

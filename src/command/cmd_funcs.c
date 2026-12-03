@@ -4966,6 +4966,30 @@ cmd_sendfile(ProfWin* window, const gchar* const command, gchar** args)
         goto out;
     }
 
+    if (omemo_enabled) {
+#ifdef HAVE_OMEMO
+        if (!omemo_can_encrypt(window)) {
+            omemo_show_encryption_warnings(window);
+            cons_show_error("Uploading '%s' failed: Cannot encrypt for recipient.", filename);
+            fclose(fh);
+            goto out;
+        }
+#endif
+    }
+
+    if (ox_enabled && ox_encryptfile) {
+#ifdef HAVE_LIBGPGME
+        if (window->type == WIN_CHAT) {
+            ProfChatWin* chatwin = (ProfChatWin*)window;
+            if (!ox_is_public_key_available(chatwin->barejid)) {
+                cons_show_error("Uploading '%s' failed: No public key found for recipient.", filename);
+                fclose(fh);
+                goto out;
+            }
+        }
+#endif
+    }
+
     if (omemo_enabled || (ox_enabled && ox_encryptfile)) {
 #ifdef HAVE_OMEMO
         char* err = NULL;
