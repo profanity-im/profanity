@@ -215,3 +215,28 @@ wins_reset_url_ac__updates__clears_cached_urls(void** state)
     g_list_free_full(entries, (GDestroyNotify)_free_test_entry);
     stub_ui_set_mock_buffer_entries(NULL);
 }
+
+void
+wins_is_valid__validates_window_lifecycle(void** state)
+{
+    assert_false(wins_is_valid(NULL));
+
+    ProfWin dummy;
+    memset(&dummy, 0, sizeof(ProfWin));
+    assert_false(wins_is_valid(&dummy));
+
+    ProfConsoleWin* console = g_new0(ProfConsoleWin, 1);
+    console->window.type = WIN_CONSOLE;
+    will_return(win_create_console, &console->window);
+    wins_init();
+
+    ProfWin* cons = wins_get_console();
+    assert_non_null(cons);
+    assert_true(wins_is_valid(cons));
+    assert_false(wins_is_valid(&dummy));
+    assert_false(wins_is_valid(NULL));
+
+    wins_destroy();
+    assert_false(wins_is_valid(cons));
+    g_free(console);
+}

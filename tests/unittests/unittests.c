@@ -796,6 +796,7 @@ main(int argc, char* argv[])
         cmocka_unit_test(wins_get_url__returns__match_by_prefix),
         cmocka_unit_test(wins_get_url__returns__urls_in_console_window),
         cmocka_unit_test(wins_reset_url_ac__updates__clears_cached_urls),
+        cmocka_unit_test(wins_is_valid__validates_window_lifecycle),
     };
     return cmocka_run_group_tests(all_tests, NULL, NULL);
 }

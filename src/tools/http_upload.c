@@ -24,6 +24,7 @@
 #include "config/preferences.h"
 #include "ui/ui.h"
 #include "ui/window.h"
+#include "ui/window_list.h"
 #include "common.h"
 
 #define FALLBACK_MIMETYPE           "application/octet-stream"
@@ -52,7 +53,9 @@ static gboolean
 _upload_progress(gpointer user_data)
 {
     struct upload_progress_data* d = user_data;
-    win_update_entry(d->window, d->put_url, d->msg, d->theme, d->flags);
+    if (wins_is_valid(d->window)) {
+        win_update_entry(d->window, d->put_url, d->msg, d->theme, d->flags);
+    }
     g_free(d->put_url);
     g_free(d->msg);
     g_slice_free(struct upload_progress_data, d);
@@ -82,7 +85,9 @@ static gboolean
 _upload_initial_print(gpointer user_data)
 {
     struct upload_initial_print_data* d = user_data;
-    win_print_status_with_id(d->window, d->msg, d->put_url, THEME_DEFAULT, 0);
+    if (wins_is_valid(d->window)) {
+        win_print_status_with_id(d->window, d->msg, d->put_url, THEME_DEFAULT, 0);
+    }
     g_free(d->put_url);
     g_free(d->msg);
     g_slice_free(struct upload_initial_print_data, d);
@@ -131,24 +136,31 @@ out:
 static void
 _handle_upload_finished(HTTPUpload* upload, const char* err)
 {
+    gboolean win_valid = wins_is_valid(upload->window);
+    gboolean canceled = g_atomic_int_get(&upload->cancel);
+
     if (err) {
         auto_gchar gchar* err_msg = NULL;
-        if (upload->cancel) {
+        if (canceled) {
             err_msg = g_strdup_printf("Uploading '%s' failed: Upload was canceled", upload->filename);
             if (!err_msg) {
                 err_msg = g_strdup(FALLBACK_MSG);
             }
-            win_update_entry(upload->window, upload->put_url, err_msg, THEME_ERROR, ENTRY_ERROR);
+            if (win_valid) {
+                win_update_entry(upload->window, upload->put_url, err_msg, THEME_ERROR, ENTRY_ERROR);
+            }
         } else {
             err_msg = g_strdup_printf("Uploading '%s' failed: %s", upload->filename, err);
             if (!err_msg) {
                 err_msg = g_strdup(FALLBACK_MSG);
             }
-            win_update_entry(upload->window, upload->put_url, err_msg, THEME_ERROR, ENTRY_ERROR);
+            if (win_valid) {
+                win_update_entry(upload->window, upload->put_url, err_msg, THEME_ERROR, ENTRY_ERROR);
+            }
         }
         cons_show_error(err_msg);
     } else {
-        if (!upload->cancel) {
+        if (!canceled && win_valid) {
             auto_gchar gchar* status_msg = g_strdup_printf("Uploading '%s': done", upload->filename);
             if (!status_msg) {
                 status_msg = g_strdup(FALLBACK_MSG);
@@ -483,8 +495,7 @@ http_upload_cancel_processes(ProfWin* window)
     while (upload_process) {
         HTTPUpload* upload = upload_process->data;
         if (upload->window == window) {
-            upload->cancel = 1;
-            break;
+            g_atomic_int_set(&upload->cancel, 1);
         }
         upload_process = g_slist_next(upload_process);
     }
