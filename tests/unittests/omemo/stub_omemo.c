@@ -88,6 +88,17 @@ omemo_on_disconnect(void)
 {
 }
 
+gboolean
+omemo_can_encrypt(ProfWin* win)
+{
+    return TRUE;
+}
+
+void
+omemo_show_encryption_warnings(ProfWin* win)
+{
+}
+
 gchar*
 omemo_on_message_send(ProfWin* win, const gchar* const message, gboolean request_receipt, gboolean muc, const gchar* const replace_id)
 {

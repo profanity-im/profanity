@@ -103,11 +103,11 @@ omemo_db_test__identity(void** state)
     sqlite3_finalize(stmt);
     prof_db_close(&count_db);
 
-    // Verify DbVersion was initialized to 1
+    // Verify DbVersion was initialized to 2
     sqlite3* ver_db = NULL;
     auto_gchar gchar* db_ver_path = files_file_in_account_data_path(DIR_DATABASE, test_account.jid, "omemo.db");
     assert_true(prof_db_open(db_ver_path, &ver_db));
-    assert_int_equal(prof_db_get_version(ver_db), 1);
+    assert_int_equal(prof_db_get_version(ver_db), 2);
     prof_db_close(&ver_db);
 
     uint32_t dev_id = 0;
@@ -474,6 +474,127 @@ omemo_db_test__legacy_migration(void** state)
 
     assert_true(omemo_db_is_contact_verified("peer@example.org"));
 
+    omemo_db_close();
+    _clean_omemo_files();
+    remove_data_dir(state);
+    g_rmdir("./tests/files");
+}
+
+void
+omemo_db_test__migrate_v1_to_v2(void** state)
+{
+    create_data_dir(state);
+    _clean_omemo_files();
+
+    auto_gchar gchar* db_dir = files_file_in_account_data_path(DIR_DATABASE, test_account.jid, NULL);
+    create_dir(db_dir);
+    auto_gchar gchar* db_path = files_file_in_account_data_path(DIR_DATABASE, test_account.jid, "omemo.db");
+
+    // 1. Manually create a v1 schema database (where omemo_identity has device_id as PK, no id column)
+    sqlite3* db = NULL;
+    assert_true(prof_db_open(db_path, &db));
+
+    const char* v1_schema = "CREATE TABLE omemo_identity ("
+                            "device_id INTEGER PRIMARY KEY, "
+                            "registration_id INTEGER NOT NULL, "
+                            "public_key BLOB NOT NULL, "
+                            "private_key BLOB NOT NULL);"
+
+                            "CREATE TABLE omemo_pre_keys ("
+                            "pre_key_id INTEGER PRIMARY KEY, "
+                            "record BLOB NOT NULL);"
+
+                            "CREATE TABLE omemo_signed_pre_keys ("
+                            "signed_pre_key_id INTEGER PRIMARY KEY, "
+                            "record BLOB NOT NULL);"
+
+                            "CREATE TABLE omemo_sessions ("
+                            "barejid TEXT NOT NULL, "
+                            "device_id INTEGER NOT NULL, "
+                            "record BLOB NOT NULL, "
+                            "PRIMARY KEY (barejid, device_id));"
+
+                            "CREATE TABLE omemo_trust ("
+                            "barejid TEXT NOT NULL, "
+                            "device_id INTEGER NOT NULL, "
+                            "identity_key BLOB NOT NULL, "
+                            "PRIMARY KEY (barejid, device_id));"
+
+                            "CREATE TABLE omemo_verified ("
+                            "barejid TEXT PRIMARY KEY);"
+
+                            "CREATE TABLE omemo_known_devices ("
+                            "barejid TEXT NOT NULL, "
+                            "device_id INTEGER NOT NULL, "
+                            "fingerprint TEXT NOT NULL, "
+                            "PRIMARY KEY (barejid, device_id));"
+
+                            "CREATE TABLE DbVersion ("
+                            "version INTEGER PRIMARY KEY);"
+
+                            "INSERT INTO DbVersion (version) VALUES (1);";
+
+    assert_true(prof_db_exec(db, v1_schema));
+
+    // Populate with a v1 identity
+    const uint8_t pub_key_v1[] = { 0x05, 0x11, 0x22, 0x33, 0x44 };
+    const uint8_t priv_key_v1[] = { 0x99, 0x88, 0x77, 0x66, 0x55 };
+    sqlite3_stmt* insert_stmt = NULL;
+    assert_int_equal(sqlite3_prepare_v2(db, "INSERT INTO omemo_identity (device_id, registration_id, public_key, private_key) VALUES (?, ?, ?, ?);", -1, &insert_stmt, NULL), SQLITE_OK);
+    sqlite3_bind_int64(insert_stmt, 1, 777);
+    sqlite3_bind_int64(insert_stmt, 2, 8888);
+    sqlite3_bind_blob(insert_stmt, 3, pub_key_v1, sizeof(pub_key_v1), SQLITE_STATIC);
+    sqlite3_bind_blob(insert_stmt, 4, priv_key_v1, sizeof(priv_key_v1), SQLITE_STATIC);
+    assert_int_equal(sqlite3_step(insert_stmt), SQLITE_DONE);
+    sqlite3_finalize(insert_stmt);
+
+    prof_db_close(&db);
+
+    // 2. Initialize omemo_db: this triggers migration to v2 and statement preparation
+    assert_true(omemo_db_init(&test_account));
+    assert_true(omemo_db_has_identity());
+
+    // 3. Verify the migrated identity is preserved and loadable
+    uint32_t dev_id = 0;
+    uint32_t reg_id = 0;
+    uint8_t* loaded_pub = NULL;
+    size_t loaded_pub_len = 0;
+    uint8_t* loaded_priv = NULL;
+    size_t loaded_priv_len = 0;
+
+    assert_true(omemo_db_load_identity(&dev_id, &reg_id, &loaded_pub, &loaded_pub_len, &loaded_priv, &loaded_priv_len));
+    assert_int_equal(dev_id, 777);
+    assert_int_equal(reg_id, 8888);
+    assert_int_equal(loaded_pub_len, sizeof(pub_key_v1));
+    assert_memory_equal(loaded_pub, pub_key_v1, sizeof(pub_key_v1));
+    assert_int_equal(loaded_priv_len, sizeof(priv_key_v1));
+    assert_memory_equal(loaded_priv, priv_key_v1, sizeof(priv_key_v1));
+
+    g_free(loaded_pub);
+    prof_wipe_memory(loaded_priv, loaded_priv_len);
+    g_free(loaded_priv);
+
+    // 4. Verify DbVersion is now 2
+    sqlite3* ver_db = NULL;
+    assert_true(prof_db_open(db_path, &ver_db));
+    assert_int_equal(prof_db_get_version(ver_db), 2);
+    prof_db_close(&ver_db);
+
+    // 5. Verify overwriting identity works with the migrated table
+    const uint8_t pub_key_new[] = { 0x05, 0xFE, 0xED };
+    const uint8_t priv_key_new[] = { 0xBE, 0xEF };
+    assert_true(omemo_db_save_identity(999, 1234, pub_key_new, sizeof(pub_key_new), priv_key_new, sizeof(priv_key_new)));
+
+    sqlite3* count_db = NULL;
+    assert_true(prof_db_open(db_path, &count_db));
+    sqlite3_stmt* count_stmt = NULL;
+    assert_int_equal(sqlite3_prepare_v2(count_db, "SELECT COUNT(*) FROM omemo_identity;", -1, &count_stmt, NULL), SQLITE_OK);
+    assert_int_equal(sqlite3_step(count_stmt), SQLITE_ROW);
+    assert_int_equal(sqlite3_column_int(count_stmt, 0), 1);
+    sqlite3_finalize(count_stmt);
+    prof_db_close(&count_db);
+
+    // Cleanup
     omemo_db_close();
     _clean_omemo_files();
     remove_data_dir(state);

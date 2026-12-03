@@ -40,6 +40,7 @@ void ui_suspend(void);
 void ui_resume(void);
 void ui_load_colours(void);
 void ui_update(void);
+void ui_queue_update(void);
 void ui_redraw(void);
 void ui_resize(void);
 void ui_focus_win(ProfWin* window);
@@ -218,10 +219,6 @@ void vcardwin_show_vcard_config(ProfVcardWin* vcardwin);
 gchar* vcardwin_get_string(ProfVcardWin* vcardwin);
 void vcardwin_update(void);
 
-// Input window
-char* inp_readline(void);
-void inp_nonblocking(gboolean reset);
-
 // Console window
 void cons_show(const char* const msg, ...);
 void cons_show_padded(int pad, const char* const msg, ...);
@@ -309,7 +306,6 @@ void cons_reconnect_setting(void);
 void cons_autoping_setting(void);
 void cons_mucping_setting(void);
 void cons_autoconnect_setting(void);
-void cons_inpblock_setting(void);
 void cons_statusbar_setting(void);
 void cons_winpos_setting(void);
 void cons_color_setting(void);

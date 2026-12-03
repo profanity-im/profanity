@@ -474,7 +474,6 @@ if build_omemo
     'src/omemo/store.c',
     'src/omemo/omemo_db.c',
     'src/xmpp/omemo.c',
-    'src/tools/aesgcm_download.c',
   )
 endif
 
@@ -613,7 +612,6 @@ if get_option('tests')
       'tests/unittests/config/stub_cafile.c',
       'tests/unittests/tools/stub_http_upload.c',
       'tests/unittests/tools/stub_http_download.c',
-      'tests/unittests/tools/stub_aesgcm_download.c',
       'tests/unittests/tools/stub_plugin_download.c',
       'tests/unittests/helpers.c',
       'tests/unittests/xmpp/test_form.c',

@@ -17,11 +17,7 @@
 #include <sys/types.h>
 #include <curl/curl.h>
 #include <gio/gio.h>
-#include <pthread.h>
-#include <assert.h>
-#include <errno.h>
 
-#include "profanity.h"
 #include "event/client_events.h"
 #include "tools/http_common.h"
 #include "tools/plugin_download.h"
@@ -31,21 +27,20 @@
 #include "ui/window.h"
 #include "common.h"
 
-void*
-plugin_download_install(void* userdata)
+struct plugin_install_data
 {
-    HTTPDownload* plugin_dl = (HTTPDownload*)userdata;
+    char* path;
+    char* https_url;
+};
 
-    /* We need to dup those, because they're free'd inside `http_file_get()` */
-    auto_gchar gchar* path = g_strdup(plugin_dl->filename);
-    auto_gchar gchar* https_url = g_strdup(plugin_dl->url);
-
-    http_file_get(plugin_dl);
-
-    if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+static void
+_on_plugin_download_complete(GObject* source_object, GAsyncResult* res, gpointer user_data)
+{
+    struct plugin_install_data* d = (struct plugin_install_data*)user_data;
+    if (g_file_test(d->path, G_FILE_TEST_IS_REGULAR)) {
         GString* error_message = g_string_new(NULL);
-        auto_gchar gchar* plugin_name = basename_from_url(https_url);
-        gboolean result = plugins_install(plugin_name, path, error_message);
+        auto_gchar gchar* plugin_name = basename_from_url(d->https_url);
+        gboolean result = plugins_install(plugin_name, d->path, error_message);
         if (result) {
             cons_show("Plugin installed: %s", plugin_name);
         } else {
@@ -56,9 +51,31 @@ plugin_download_install(void* userdata)
         cons_show_error("Downloaded file is not a file (?)");
     }
 
-    remove(path);
+    remove(d->path);
+    g_free(d->path);
+    g_free(d->https_url);
+    g_slice_free(struct plugin_install_data, d);
+}
 
-    return NULL;
+static void
+_plugin_download_thread(GTask* task, gpointer source_object, gpointer task_data, GCancellable* cancellable)
+{
+    HTTPDownload* download = (HTTPDownload*)task_data;
+    http_file_get(download);
+    g_task_return_boolean(task, TRUE);
+}
+
+void
+plugin_download_start(HTTPDownload* download)
+{
+    struct plugin_install_data* d = g_slice_new(struct plugin_install_data);
+    d->path = g_strdup(download->filename);
+    d->https_url = g_strdup(download->url);
+
+    GTask* task = g_task_new(NULL, NULL, _on_plugin_download_complete, d);
+    g_task_set_task_data(task, download, NULL);
+    g_task_run_in_thread(task, _plugin_download_thread);
+    g_object_unref(task);
 }
 
 void

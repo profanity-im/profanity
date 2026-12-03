@@ -12,13 +12,10 @@
 
 #include <assert.h>
 #include <stdio.h>
-#include <sys/select.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include <sys/time.h>
-#include <errno.h>
-#include <pthread.h>
+#include <glib-unix.h>
 
 #include <readline/readline.h>
 #include <readline/history.h>
@@ -35,6 +32,7 @@
 #include "log.h"
 #include "common.h"
 #include "command/cmd_ac.h"
+#include "command/cmd_funcs.h"
 #include "config/files.h"
 #include "config/accounts.h"
 #include "config/preferences.h"
@@ -55,16 +53,11 @@
 static WINDOW* inp_win;
 static int pad_start = 0;
 
-static struct timeval p_rl_timeout;
-/* Timeout in ms. Shows how long select() may block. */
-static gint inp_timeout = 0;
-static gint no_input_count = 0;
-
 static FILE* discard;
-static fd_set fds;
-static int r;
+static guint stdin_watch_id = 0;
 static char* inp_line = NULL;
 static gboolean get_password = FALSE;
+static gboolean in_modal_input = FALSE;
 static gboolean is_suspended = FALSE;
 
 static void _inp_win_update_virtual(void);
@@ -75,6 +68,7 @@ static void _inp_write(const gchar* line, int offset);
 static void _inp_redisplay(void);
 
 static void _inp_rl_addfuncs(void);
+static gboolean _inp_stdin_cb(gint fd, GIOCondition condition, gpointer user_data);
 static int _inp_rl_getc(FILE* stream);
 static void _inp_rl_linehandler(char* line);
 static int _inp_rl_tab_handler(int count, int key);
@@ -138,12 +132,38 @@ create_input_window(void)
     rl_startup_hook = _inp_rl_startup_hook;
     rl_callback_handler_install(NULL, _inp_rl_linehandler);
 
+    stdin_watch_id = g_unix_fd_add(fileno(rl_instream), G_IO_IN | G_IO_HUP | G_IO_ERR, _inp_stdin_cb, NULL);
+
     inp_win = newpad(1, INP_WIN_MAX);
     wbkgd(inp_win, theme_attrs(THEME_INPUT_TEXT));
     keypad(inp_win, TRUE);
     wmove(inp_win, 0, 0);
 
     _inp_win_update_virtual();
+}
+
+static gboolean
+_inp_stdin_cb(gint fd, GIOCondition condition, gpointer user_data)
+{
+    if (is_suspended || isendwin()) {
+        return G_SOURCE_CONTINUE;
+    }
+
+    if (condition & (G_IO_ERR | G_IO_HUP)) {
+        log_error("Readline instream error or hangup");
+        stdin_watch_id = 0;
+        return G_SOURCE_REMOVE;
+    }
+
+    rl_callback_read_char();
+
+    if (rl_line_buffer && rl_line_buffer[0] != '/' && rl_line_buffer[0] != '\0' && rl_line_buffer[0] != '\n') {
+        chat_state_activity();
+    }
+
+    ui_reset_idle_time();
+
+    return G_SOURCE_CONTINUE;
 }
 
 static gboolean
@@ -168,8 +188,8 @@ _inp_slashguard_check(void)
     return FALSE;
 }
 
-char*
-inp_readline(void)
+static char*
+_inp_readline(void)
 {
     // UI is suspended
     if (is_suspended || isendwin()) {
@@ -177,35 +197,7 @@ inp_readline(void)
         return NULL;
     }
 
-    p_rl_timeout.tv_sec = inp_timeout / 1000;
-    p_rl_timeout.tv_usec = inp_timeout % 1000 * 1000;
-    FD_ZERO(&fds);
-    FD_SET(fileno(rl_instream), &fds);
-    errno = 0;
-    pthread_mutex_unlock(&lock);
-    r = select(FD_SETSIZE, &fds, NULL, NULL, &p_rl_timeout);
-    pthread_mutex_lock(&lock);
-    if (r < 0) {
-        if (errno != EINTR) {
-            const char* err_msg = strerror(errno);
-            log_error("Readline failed: %s", err_msg);
-        }
-        return NULL;
-    }
-
-    if (FD_ISSET(fileno(rl_instream), &fds)) {
-        rl_callback_read_char();
-
-        if (rl_line_buffer && rl_line_buffer[0] != '/' && rl_line_buffer[0] != '\0' && rl_line_buffer[0] != '\n') {
-            chat_state_activity();
-        }
-
-        ui_reset_idle_time();
-        inp_nonblocking(TRUE);
-    } else {
-        inp_nonblocking(FALSE);
-        chat_state_idle();
-    }
+    g_main_context_iteration(NULL, TRUE);
 
     if (inp_line && !_inp_slashguard_check()) {
         char* ret = inp_line;
@@ -236,35 +228,12 @@ inp_win_resize(void)
 }
 
 void
-inp_nonblocking(gboolean reset)
-{
-    gint inpblock = prefs_get_inpblock();
-    if (!prefs_get_boolean(PREF_INPBLOCK_DYNAMIC)) {
-        inp_timeout = inpblock;
-        return;
-    }
-
-    if (reset) {
-        inp_timeout = 0;
-        no_input_count = 0;
-    }
-
-    if (inp_timeout < inpblock) {
-        no_input_count++;
-
-        if (no_input_count % 10 == 0) {
-            inp_timeout += no_input_count;
-
-            if (inp_timeout > inpblock) {
-                inp_timeout = inpblock;
-            }
-        }
-    }
-}
-
-void
 inp_close(void)
 {
+    if (stdin_watch_id != 0) {
+        g_source_remove(stdin_watch_id);
+        stdin_watch_id = 0;
+    }
     rl_callback_handler_remove();
     delwin(inp_win);
     inp_win = NULL;
@@ -276,6 +245,10 @@ void
 inp_suspend(void)
 {
     is_suspended = TRUE;
+    if (stdin_watch_id != 0) {
+        g_source_remove(stdin_watch_id);
+        stdin_watch_id = 0;
+    }
     rl_callback_handler_remove();
     rl_deprep_terminal();
 }
@@ -286,6 +259,9 @@ inp_resume(void)
     is_suspended = FALSE;
     rl_callback_handler_install(NULL, _inp_rl_linehandler);
     rl_prep_terminal(0);
+    if (stdin_watch_id == 0 && rl_instream != NULL) {
+        stdin_watch_id = g_unix_fd_add(fileno(rl_instream), G_IO_IN | G_IO_HUP | G_IO_ERR, _inp_stdin_cb, NULL);
+    }
 }
 
 char*
@@ -296,10 +272,12 @@ inp_get_line(void)
     _inp_win_update_virtual();
     doupdate();
     char* line = NULL;
+    in_modal_input = TRUE;
     while (!line) {
-        line = inp_readline();
+        line = _inp_readline();
         ui_update();
     }
+    in_modal_input = FALSE;
     status_bar_clear_prompt();
     return line;
 }
@@ -314,7 +292,7 @@ inp_get_password(void)
     char* password = NULL;
     get_password = TRUE;
     while (!password) {
-        password = inp_readline();
+        password = _inp_readline();
         ui_update();
     }
     get_password = FALSE;
@@ -638,7 +616,11 @@ static void
 _inp_rl_linehandler(char* line)
 {
     inp_line = line;
-    if (!line || !*line || get_password) {
+    if (!line || !*line || get_password || in_modal_input) {
+        if (line && !*line && !get_password && !in_modal_input) {
+            free(line);
+            inp_line = NULL;
+        }
         return;
     }
     HISTORY_STATE* history = history_get_history_state();
@@ -647,6 +629,18 @@ _inp_rl_linehandler(char* line)
         add_history(line);
     }
     free(history);
+
+    if (!_inp_slashguard_check()) {
+        char* cmd = inp_line;
+        inp_line = NULL;
+        ProfWin* window = wins_get_current();
+        gboolean cont = cmd_process_input(window, cmd);
+        free(cmd);
+        ui_update();
+        if (!cont) {
+            prof_set_quit();
+        }
+    }
 }
 
 static gboolean shift_tab = FALSE;

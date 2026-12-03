@@ -49,6 +49,5 @@ const gchar* log_string_from_level(log_level_t level);
 #define log_error_once(...) _log_Xtype_once(error, __VA_ARGS__)
 
 void log_stderr_init(log_level_t level);
-void log_stderr_handler(void);
 
 #endif

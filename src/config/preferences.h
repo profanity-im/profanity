@@ -115,7 +115,6 @@ typedef enum {
     PREF_OTR_SENDFILE,
     PREF_RESOURCE_TITLE,
     PREF_RESOURCE_MESSAGE,
-    PREF_INPBLOCK_DYNAMIC,
     PREF_ENC_WARN,
     PREF_TITLEBAR_MUC_TITLE,
     PREF_PGP_LOG,
@@ -211,8 +210,6 @@ void prefs_set_muc_ping_interval(gint value);
 gint prefs_get_muc_ping_interval(void);
 void prefs_set_muc_ping_timeout(gint value);
 gint prefs_get_muc_ping_timeout(void);
-gint prefs_get_inpblock(void);
-void prefs_set_inpblock(gint value);
 
 void prefs_set_statusbartabs(gint value);
 gint prefs_get_statusbartabs(void);

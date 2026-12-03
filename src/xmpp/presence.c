@@ -497,8 +497,6 @@ _subscribe_handler(xmpp_stanza_t* const stanza)
 static void
 _unavailable_handler(xmpp_stanza_t* const stanza)
 {
-    inp_nonblocking(TRUE);
-
     xmpp_conn_t* conn = connection_get_conn();
     const char* jid = xmpp_conn_get_jid(conn);
     const char* from = xmpp_stanza_get_from(stanza);
@@ -566,8 +564,6 @@ _handle_caps(const char* const jid, XMPPCaps* caps)
 static void
 _available_handler(xmpp_stanza_t* const stanza)
 {
-    inp_nonblocking(TRUE);
-
     // handler still fires if error
     if (g_strcmp0(xmpp_stanza_get_type(stanza), STANZA_TYPE_ERROR) == 0) {
         return;
@@ -893,8 +889,6 @@ _muc_user_occupant_handler(xmpp_stanza_t* stanza)
 static void
 _muc_user_handler(xmpp_stanza_t* const stanza)
 {
-    inp_nonblocking(TRUE);
-
     const char* type = xmpp_stanza_get_type(stanza);
     // handler still fires if error
     if (g_strcmp0(type, STANZA_TYPE_ERROR) == 0) {

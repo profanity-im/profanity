@@ -144,6 +144,11 @@ ui_sigwinch_handler(int sig)
 {
 }
 
+void
+ui_queue_update(void)
+{
+}
+
 unsigned long
 ui_get_idle_time(void)
 {
@@ -678,17 +683,6 @@ ui_update_presence(const resource_presence_t resource_presence,
 {
 }
 
-char*
-inp_readline(void)
-{
-    return NULL;
-}
-
-void
-inp_nonblocking(gboolean reset)
-{
-}
-
 void
 ui_inp_history_append(char* inp)
 {
@@ -1102,10 +1096,6 @@ cons_autoconnect_setting(void)
 }
 void
 cons_rooms_cache_setting(void)
-{
-}
-void
-cons_inpblock_setting(void)
 {
 }
 void

@@ -84,7 +84,6 @@
 #ifdef HAVE_OMEMO
 #include "omemo/omemo.h"
 #include "xmpp/omemo.h"
-#include "tools/aesgcm_download.h"
 #endif
 
 #ifdef HAVE_TRAY
@@ -4851,7 +4850,6 @@ cmd_disco(ProfWin* window, const gchar* const command, gchar** args)
     return TRUE;
 }
 
-// TODO: Move this into its own tools such as HTTPUpload or AESGCMDownload.
 #ifdef HAVE_OMEMO
 static char*
 _add_omemo_stream(int* fd, FILE** fh, char** err)
@@ -4966,6 +4964,30 @@ cmd_sendfile(ProfWin* window, const gchar* const command, gchar** args)
         cons_show_error("Unable to open file descriptor for '%s'.", filename);
         g_clear_fd(&fd, NULL);
         goto out;
+    }
+
+    if (omemo_enabled) {
+#ifdef HAVE_OMEMO
+        if (!omemo_can_encrypt(window)) {
+            omemo_show_encryption_warnings(window);
+            cons_show_error("Uploading '%s' failed: Cannot encrypt for recipient.", filename);
+            fclose(fh);
+            goto out;
+        }
+#endif
+    }
+
+    if (ox_enabled && ox_encryptfile) {
+#ifdef HAVE_LIBGPGME
+        if (window->type == WIN_CHAT) {
+            ProfChatWin* chatwin = (ProfChatWin*)window;
+            if (!ox_is_public_key_available(chatwin->barejid)) {
+                cons_show_error("Uploading '%s' failed: No public key found for recipient.", filename);
+                fclose(fh);
+                goto out;
+            }
+        }
+#endif
     }
 
     if (omemo_enabled || (ox_enabled && ox_encryptfile)) {
@@ -5847,52 +5869,6 @@ cmd_notify(ProfWin* window, const gchar* const command, gchar** args)
     } else {
         cons_bad_cmd_usage(command);
     }
-
-    return TRUE;
-}
-
-gboolean
-cmd_inpblock(ProfWin* window, const gchar* const command, gchar** args)
-{
-    char* subcmd = args[0];
-    char* value = args[1];
-
-    if (g_strcmp0(subcmd, "timeout") == 0) {
-        if (value == NULL) {
-            cons_bad_cmd_usage(command);
-            return TRUE;
-        }
-
-        int intval = 0;
-        auto_char char* err_msg = NULL;
-        gboolean res = strtoi_range(value, &intval, 1, 1000, &err_msg);
-        if (res) {
-            cons_show("Input blocking set to %d milliseconds.", intval);
-            prefs_set_inpblock(intval);
-            inp_nonblocking(FALSE);
-        } else {
-            cons_show(err_msg);
-        }
-
-        return TRUE;
-    }
-
-    if (g_strcmp0(subcmd, "dynamic") == 0) {
-        if (value == NULL) {
-            cons_bad_cmd_usage(command);
-            return TRUE;
-        }
-
-        if (g_strcmp0(value, "on") != 0 && g_strcmp0(value, "off") != 0) {
-            cons_show("Dynamic must be one of 'on' or 'off'");
-            return TRUE;
-        }
-
-        _cmd_set_boolean_preference(value, "Dynamic input blocking", PREF_INPBLOCK_DYNAMIC);
-        return TRUE;
-    }
-
-    cons_bad_cmd_usage(command);
 
     return TRUE;
 }
@@ -9459,29 +9435,6 @@ _prepare_filename(ProfWin* window, gchar* url, gchar* path)
     return unique_filename_from_url(url, expanded_path);
 }
 
-#ifdef HAVE_OMEMO
-static void
-_url_aesgcm_method(ProfWin* window, const char* cmd_template, gchar* url, gchar* path)
-{
-    auto_gchar gchar* filename = _prepare_filename(window, url, path);
-    if (!filename)
-        return;
-    AESGCMDownload* download = g_new0(AESGCMDownload, 1);
-    download->id = get_random_string(4);
-    download->url = g_strdup(url);
-    download->filename = g_strdup(filename);
-    if (cmd_template != NULL) {
-        download->cmd_template = g_strdup(cmd_template);
-    } else {
-        download->cmd_template = NULL;
-    }
-    download->window = window;
-
-    pthread_create(&(download->worker), NULL, &aesgcm_file_get, download);
-    aesgcm_download_add_download(download);
-}
-#endif
-
 static gboolean
 _download_install_plugin(ProfWin* window, gchar* url, gchar* path)
 {
@@ -9496,7 +9449,7 @@ _download_install_plugin(ProfWin* window, gchar* url, gchar* path)
     download->window = window;
     download->silent = TRUE;
 
-    pthread_create(&(download->worker), NULL, &plugin_download_install, download);
+    plugin_download_start(download);
     plugin_download_add_download(download);
     return TRUE;
 }
@@ -9515,7 +9468,7 @@ _url_http_method(ProfWin* window, const char* cmd_template, gchar* url, gchar* p
     download->window = window;
     download->silent = FALSE;
 
-    pthread_create(&(download->worker), NULL, &http_file_get, download);
+    http_download_start(download);
     http_download_add_download(download);
 }
 
@@ -9523,9 +9476,10 @@ static void
 _url_external_method(const char* cmd_template, const char* url, gchar* filename)
 {
     auto_gcharv gchar** argv = format_call_external_argv(cmd_template, url, filename);
+    auto_gerror GError* error = NULL;
 
-    if (!call_external(argv)) {
-        cons_show_error("Unable to call external executable for url: check the logs for more information.");
+    if (!call_external(argv, &error)) {
+        cons_show_error("Unable to execute '%s': %s", cmd_template, PROF_GERROR_MESSAGE(error));
     } else {
         cons_show("URL '%s' has been called with '%s'.", url, cmd_template);
     }
@@ -9560,15 +9514,11 @@ cmd_url_open(ProfWin* window, const gchar* const command, gchar** args)
         return TRUE;
     }
 
-#ifdef HAVE_OMEMO
     // OMEMO URLs (aesgcm://) must be saved and decrypted before being opened.
     if (g_strcmp0(scheme, "aesgcm") == 0) {
-        // Download, decrypt and open the cleartext version of the AESGCM
-        // encrypted file.
-        _url_aesgcm_method(window, cmd_template, url, NULL);
+        _url_http_method(window, cmd_template, url, NULL);
         return TRUE;
     }
-#endif
 
     _url_external_method(cmd_template, url, NULL);
     return TRUE;
@@ -9600,12 +9550,10 @@ cmd_url_save(ProfWin* window, const gchar* const command, gchar** args)
     }
 
     auto_gchar gchar* cmd_template = prefs_get_string(PREF_URL_SAVE_CMD);
-    if (cmd_template == NULL && (g_strcmp0(scheme, "http") == 0 || g_strcmp0(scheme, "https") == 0)) {
+    if (g_strcmp0(scheme, "aesgcm") == 0) {
         _url_http_method(window, cmd_template, url, path);
-#ifdef HAVE_OMEMO
-    } else if (g_strcmp0(scheme, "aesgcm") == 0) {
-        _url_aesgcm_method(window, cmd_template, url, path);
-#endif
+    } else if (cmd_template == NULL && (g_strcmp0(scheme, "http") == 0 || g_strcmp0(scheme, "https") == 0)) {
+        _url_http_method(window, cmd_template, url, path);
     } else if (cmd_template != NULL) {
         auto_gchar gchar* filename = _prepare_filename(window, url, NULL);
         if (!filename)

@@ -44,8 +44,6 @@
 #define PREF_GROUP_SPELLCHECK    "spellcheck"
 #define PREF_GROUP_AVATAR        "avatar"
 
-#define INPBLOCK_DEFAULT 1000
-
 static prof_keyfile_t prefs_prof_keyfile;
 static GKeyFile* prefs;
 gint log_maxsize = 0;
@@ -722,23 +720,6 @@ prefs_set_max_log_size(gint value)
 {
     log_maxsize = value;
     g_key_file_set_integer(prefs, PREF_GROUP_LOGGING, "maxsize", value);
-}
-
-gint
-prefs_get_inpblock(void)
-{
-    int val = g_key_file_get_integer(prefs, PREF_GROUP_UI, "inpblock", NULL);
-    if (val == 0) {
-        return INPBLOCK_DEFAULT;
-    } else {
-        return val;
-    }
-}
-
-void
-prefs_set_inpblock(gint value)
-{
-    g_key_file_set_integer(prefs, PREF_GROUP_UI, "inpblock", value);
 }
 
 gint
@@ -1810,7 +1791,6 @@ _get_group(preference_t pref)
     case PREF_RESOURCE_TITLE:
     case PREF_RESOURCE_MESSAGE:
     case PREF_ENC_WARN:
-    case PREF_INPBLOCK_DYNAMIC:
     case PREF_TLS_SHOW:
     case PREF_CONSOLE_MUC:
     case PREF_CONSOLE_PRIVATE:
@@ -2108,8 +2088,6 @@ _get_key(preference_t pref)
         return "resource.title";
     case PREF_RESOURCE_MESSAGE:
         return "resource.message";
-    case PREF_INPBLOCK_DYNAMIC:
-        return "inpblock.dynamic";
     case PREF_ENC_WARN:
         return "enc.warn";
     case PREF_TITLEBAR_MUC_TITLE:
@@ -2224,7 +2202,6 @@ _get_default_boolean(preference_t pref)
     case PREF_MUC_PRIVILEGES:
     case PREF_PRESENCE:
     case PREF_WRAP:
-    case PREF_INPBLOCK_DYNAMIC:
     case PREF_RESOURCE_TITLE:
     case PREF_RESOURCE_MESSAGE:
     case PREF_ROSTER:

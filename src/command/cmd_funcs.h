@@ -128,7 +128,6 @@ gboolean cmd_presence(ProfWin* window, const gchar* const command, gchar** args)
 gboolean cmd_wrap(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_time(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_resource(ProfWin* window, const gchar* const command, gchar** args);
-gboolean cmd_inpblock(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_titlebar(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_titlebar_show_hide(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_mainwin(ProfWin* window, const gchar* const command, gchar** args);

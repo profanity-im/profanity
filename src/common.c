@@ -11,7 +11,6 @@
 #include "config.h"
 
 #include <errno.h>
-#include <sys/select.h>
 #include <assert.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -672,9 +671,9 @@ get_mentions(gboolean whole_word, gboolean case_sensitive, const gchar* const me
 }
 
 gboolean
-call_external(gchar** argv)
+call_external(gchar** argv, GError** error)
 {
-    auto_gerror GError* spawn_error = NULL;
+    GError* spawn_error = NULL;
     gboolean is_successful;
 
     GSpawnFlags flags = G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL;
@@ -688,6 +687,11 @@ call_external(gchar** argv)
     if (!is_successful) {
         auto_gchar gchar* cmd = g_strjoinv(" ", argv);
         log_error("Spawning '%s' failed with error '%s'", cmd, PROF_GERROR_MESSAGE(spawn_error));
+        if (error) {
+            g_propagate_error(error, spawn_error);
+        } else {
+            g_error_free(spawn_error);
+        }
     }
 
     return is_successful;

@@ -1207,21 +1207,6 @@ static const struct cmd_t command_defs[] = {
               "/time all set iso8601")
     },
 
-    { CMD_PREAMBLE("/inpblock",
-                   parse_args, 2, 2, &cons_inpblock_setting)
-      CMD_MAINFUNC(cmd_inpblock)
-      CMD_TAGS(
-              CMD_TAG_UI)
-      CMD_SYN(
-              "/inpblock timeout <millis>",
-              "/inpblock dynamic on|off")
-      CMD_DESC(
-              "How long to wait for keyboard input before checking for new messages or checking for state changes such as 'idle'.")
-      CMD_ARGS(
-              { "timeout <millis>", "Time to wait (1-1000) in milliseconds before reading input from the terminal buffer, default: 1000." },
-              { "dynamic on|off", "Start with 0 millis and dynamically increase up to timeout when no activity, default: on." })
-    },
-
 
     { CMD_PREAMBLE("/titlebar",
                    parse_args, 1, 3, &cons_titlebar_setting)

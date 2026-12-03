@@ -291,6 +291,7 @@ main(int argc, char* argv[])
         cmocka_unit_test(omemo_db_test__trust_and_verified),
         cmocka_unit_test(omemo_db_test__devices),
         cmocka_unit_test(omemo_db_test__legacy_migration),
+        cmocka_unit_test(omemo_db_test__migrate_v1_to_v2),
         cmocka_unit_test(omemo_db_test__account_switch),
 #endif
 
@@ -796,6 +797,7 @@ main(int argc, char* argv[])
         cmocka_unit_test(wins_get_url__returns__match_by_prefix),
         cmocka_unit_test(wins_get_url__returns__urls_in_console_window),
         cmocka_unit_test(wins_reset_url_ac__updates__clears_cached_urls),
+        cmocka_unit_test(wins_is_valid__validates_window_lifecycle),
     };
     return cmocka_run_group_tests(all_tests, NULL, NULL);
 }
