@@ -385,6 +385,7 @@ close_prof_test(void** state)
     }
 
     stbbr_stop();
+    current_port += 10;
     usleep(1000 * 500); // 500ms delay after stop
     return 0;
 }
