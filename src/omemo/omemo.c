@@ -15,7 +15,6 @@
 #include <assert.h>
 #include <errno.h>
 #include <glib.h>
-#include <pthread.h>
 
 #ifdef HAVE_LIBOMEMO_C
 #include <omemo/key_helper.h>
@@ -92,8 +91,7 @@ static omemo_context omemo_ctx;
 
 static struct omemo_static_data
 {
-    pthread_mutexattr_t attr;
-    pthread_mutex_t lock;
+    GRecMutex lock;
     GHashTable* fingerprint_ac;
 } omemo_static_data;
 
@@ -101,7 +99,7 @@ static void
 _omemo_close(void)
 {
     g_clear_pointer(&omemo_static_data.fingerprint_ac, g_hash_table_destroy);
-    pthread_mutex_destroy(&omemo_static_data.lock);
+    g_rec_mutex_clear(&omemo_static_data.lock);
 }
 
 void
@@ -116,9 +114,7 @@ omemo_init(void)
         cons_show("Error initializing OMEMO crypto: %s", gcry_strerror(crypt_res));
     }
 
-    pthread_mutexattr_init(&omemo_static_data.attr);
-    pthread_mutexattr_settype(&omemo_static_data.attr, PTHREAD_MUTEX_RECURSIVE);
-    pthread_mutex_init(&omemo_static_data.lock, &omemo_static_data.attr);
+    g_rec_mutex_init(&omemo_static_data.lock);
 
     omemo_static_data.fingerprint_ac = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)autocomplete_free);
 
@@ -1636,13 +1632,13 @@ omemo_untrust(const gchar* const jid, const gchar* const fingerprint_formatted)
 static void
 _lock(void* user_data)
 {
-    pthread_mutex_lock(&omemo_static_data.lock);
+    g_rec_mutex_lock(&omemo_static_data.lock);
 }
 
 static void
 _unlock(void* user_data)
 {
-    pthread_mutex_unlock(&omemo_static_data.lock);
+    g_rec_mutex_unlock(&omemo_static_data.lock);
 }
 
 static void
