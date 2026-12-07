@@ -56,7 +56,9 @@ void ui_close_win(int index);
 int ui_win_unread(int index);
 gboolean win_has_attention(ProfWin* window);
 gboolean win_toggle_attention(ProfWin* window);
-char* ui_ask_password(gboolean confirm);
+typedef void (*ProfPromptCb)(const gchar* text, gpointer user_data);
+
+void ui_ask_password_async(gboolean confirm, ProfPromptCb callback, gpointer user_data, GDestroyNotify destroy_notify);
 char* ui_get_line(void);
 char* ui_ask_pgp_passphrase(const char* hint, int prev_fail);
 void ui_contact_online(const gchar* const barejid, Resource* resource, GDateTime* last_activity);

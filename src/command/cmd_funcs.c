@@ -290,6 +290,101 @@ cmd_tls_cert(ProfWin* window, const gchar* const command, gchar** args)
     }
 }
 
+typedef struct
+{
+    ProfAccount* account;
+    GHashTable* options;
+} ConnectAccountPromptContext;
+
+static void
+_connect_account_prompt_free(gpointer data)
+{
+    ConnectAccountPromptContext* ctx = data;
+    if (ctx) {
+        if (ctx->account) {
+            account_free(ctx->account);
+        }
+        if (ctx->options) {
+            options_destroy(ctx->options);
+        }
+        g_slice_free(ConnectAccountPromptContext, ctx);
+    }
+}
+
+static void
+_cmd_connect_account_password_cb(const gchar* password, gpointer user_data)
+{
+    ConnectAccountPromptContext* ctx = user_data;
+    if (!ctx || !ctx->account) {
+        return;
+    }
+
+    if (!password || *password == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    ctx->account->password = g_strdup(password);
+    jabber_conn_status_t conn_status = cl_ev_connect_account(ctx->account);
+    prof_wipe_string(ctx->account->password);
+    g_clear_pointer(&ctx->account->password, g_free);
+
+    gchar* jid = account_create_connect_jid(ctx->account);
+    if (conn_status == JABBER_DISCONNECTED) {
+        cons_show_error("Connection attempt for %s failed.", jid);
+        log_info("Connection attempt for %s failed", jid);
+    }
+    g_free(jid);
+}
+
+typedef struct
+{
+    gchar* jid;
+    gchar* altdomain;
+    gint port;
+    gchar* tls_policy;
+    gchar* auth_policy;
+    GHashTable* options;
+} ConnectJidPromptContext;
+
+static void
+_connect_jid_prompt_free(gpointer data)
+{
+    ConnectJidPromptContext* ctx = data;
+    if (ctx) {
+        g_free(ctx->jid);
+        g_free(ctx->altdomain);
+        g_free(ctx->tls_policy);
+        g_free(ctx->auth_policy);
+        if (ctx->options) {
+            options_destroy(ctx->options);
+        }
+        g_slice_free(ConnectJidPromptContext, ctx);
+    }
+}
+
+static void
+_cmd_connect_jid_password_cb(const gchar* password, gpointer user_data)
+{
+    ConnectJidPromptContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (!password || *password == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    jabber_conn_status_t conn_status = cl_ev_connect_jid(
+        ctx->jid, password, ctx->altdomain, ctx->port, ctx->tls_policy, ctx->auth_policy);
+
+    if (conn_status == JABBER_DISCONNECTED) {
+        cons_show_error("Connection attempt for %s failed.", ctx->jid);
+        log_info("Connection attempt for %s failed", ctx->jid);
+    }
+}
+
 gboolean
 cmd_connect(ProfWin* window, const gchar* const command, gchar** args)
 {
@@ -392,9 +487,11 @@ cmd_connect(ProfWin* window, const gchar* const command, gchar** args)
 
             // no account password setting, prompt
         } else {
-            account->password = ui_ask_password(FALSE);
-            conn_status = cl_ev_connect_account(account);
-            g_clear_pointer(&account->password, free);
+            ConnectAccountPromptContext* ctx = g_slice_new0(ConnectAccountPromptContext);
+            ctx->account = account;
+            ctx->options = options;
+            ui_ask_password_async(FALSE, _cmd_connect_account_password_cb, ctx, _connect_account_prompt_free);
+            return TRUE;
         }
 
         jid = account_create_connect_jid(account);
@@ -402,9 +499,16 @@ cmd_connect(ProfWin* window, const gchar* const command, gchar** args)
 
         // connect with JID
     } else {
-        jid = g_utf8_strdown(user_orig, -1);
-        auto_char char* passwd = ui_ask_password(FALSE);
-        conn_status = cl_ev_connect_jid(jid, passwd, altdomain, port, tls_policy, auth_policy);
+        gchar* connect_jid = g_utf8_strdown(user_orig, -1);
+        ConnectJidPromptContext* ctx = g_slice_new0(ConnectJidPromptContext);
+        ctx->jid = connect_jid;
+        ctx->altdomain = g_strdup(altdomain);
+        ctx->port = port;
+        ctx->tls_policy = g_strdup(tls_policy);
+        ctx->auth_policy = g_strdup(auth_policy);
+        ctx->options = options;
+        ui_ask_password_async(FALSE, _cmd_connect_jid_password_cb, ctx, _connect_jid_prompt_free);
+        return TRUE;
     }
 
     if (conn_status == JABBER_DISCONNECTED) {
@@ -9622,6 +9726,54 @@ cmd_executable_vcard_photo(ProfWin* window, const gchar* const command, gchar** 
     return _cmd_executable_template(PREF_VCARD_PHOTO_CMD, command, args);
 }
 
+typedef struct
+{
+    gchar* new_password;
+} ChangePasswordContext;
+
+static void
+_change_password_context_free(gpointer data)
+{
+    ChangePasswordContext* ctx = data;
+    if (ctx) {
+        prof_wipe_string(ctx->new_password);
+        g_free(ctx->new_password);
+        g_slice_free(ChangePasswordContext, ctx);
+    }
+}
+
+static void
+_cmd_change_password_confirm_cb(const gchar* confirm_passwd, gpointer user_data)
+{
+    ChangePasswordContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (g_strcmp0(ctx->new_password, confirm_passwd) == 0) {
+        iq_register_change_password(connection_get_user(), ctx->new_password);
+    } else {
+        cons_show("Aborted! The new password and the confirmed password do not match.");
+    }
+}
+
+static void
+_cmd_change_password_enter_cb(const gchar* passwd, gpointer user_data)
+{
+    ChangePasswordContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (!passwd || *passwd == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    ctx->new_password = g_strdup(passwd);
+    ui_ask_password_async(TRUE, _cmd_change_password_confirm_cb, ctx, _change_password_context_free);
+}
+
 gboolean
 cmd_change_password(ProfWin* window, const gchar* const command, gchar** args)
 {
@@ -9632,14 +9784,8 @@ cmd_change_password(ProfWin* window, const gchar* const command, gchar** args)
         return TRUE;
     }
 
-    auto_char char* passwd = ui_ask_password(FALSE);
-    auto_char char* confirm_passwd = ui_ask_password(TRUE);
-
-    if (g_strcmp0(passwd, confirm_passwd) == 0) {
-        iq_register_change_password(connection_get_user(), passwd);
-    } else {
-        cons_show("Aborted! The new password and the confirmed password do not match.");
-    }
+    ChangePasswordContext* ctx = g_slice_new0(ChangePasswordContext);
+    ui_ask_password_async(FALSE, _cmd_change_password_enter_cb, ctx, _change_password_context_free);
 
     return TRUE;
 }
@@ -9685,6 +9831,73 @@ cmd_silence(ProfWin* window, const gchar* const command, gchar** args)
     return TRUE;
 }
 
+typedef struct
+{
+    gchar* username;
+    gchar* server;
+    gint port;
+    gchar* tls_policy;
+    gchar* new_password;
+    GHashTable* options;
+} RegisterContext;
+
+static void
+_register_context_free(gpointer data)
+{
+    RegisterContext* ctx = data;
+    if (ctx) {
+        g_free(ctx->username);
+        g_free(ctx->server);
+        g_free(ctx->tls_policy);
+        prof_wipe_string(ctx->new_password);
+        g_free(ctx->new_password);
+        if (ctx->options) {
+            options_destroy(ctx->options);
+        }
+        g_slice_free(RegisterContext, ctx);
+    }
+}
+
+static void
+_cmd_register_confirm_cb(const gchar* confirm_passwd, gpointer user_data)
+{
+    RegisterContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (g_strcmp0(ctx->new_password, confirm_passwd) == 0) {
+        log_info("Attempting to register account %s on server %s.", ctx->username, ctx->server);
+        connection_register(ctx->server, ctx->port, ctx->tls_policy, ctx->username, ctx->new_password);
+
+        if (connection_get_status() == JABBER_DISCONNECTED) {
+            cons_show_error("Connection attempt to server %s port %d failed.", ctx->server, ctx->port);
+            log_info("Connection attempt to server %s port %d failed.", ctx->server, ctx->port);
+        }
+    } else {
+        cons_show("The two passwords do not match.");
+    }
+
+    log_info("we are leaving the registration process");
+}
+
+static void
+_cmd_register_enter_cb(const gchar* passwd, gpointer user_data)
+{
+    RegisterContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (!passwd || *passwd == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    ctx->new_password = g_strdup(passwd);
+    ui_ask_password_async(TRUE, _cmd_register_confirm_cb, ctx, _register_context_free);
+}
+
 gboolean
 cmd_register(ProfWin* window, const gchar* const command, gchar** args)
 {
@@ -9727,28 +9940,14 @@ cmd_register(ProfWin* window, const gchar* const command, gchar** args)
         }
     }
 
-    char* username = args[0];
-    char* server = args[1];
+    RegisterContext* ctx = g_slice_new0(RegisterContext);
+    ctx->username = g_strdup(args[0]);
+    ctx->server = g_strdup(args[1]);
+    ctx->port = port;
+    ctx->tls_policy = g_strdup(tls_policy);
+    ctx->options = options;
 
-    auto_char char* passwd = ui_ask_password(FALSE);
-    auto_char char* confirm_passwd = ui_ask_password(TRUE);
-
-    if (g_strcmp0(passwd, confirm_passwd) == 0) {
-        log_info("Attempting to register account %s on server %s.", username, server);
-        connection_register(server, port, tls_policy, username, passwd);
-    } else {
-        cons_show("The two passwords do not match.");
-    }
-
-    if (connection_get_status() == JABBER_DISCONNECTED) {
-        cons_show_error("Connection attempt to server %s port %d failed.", server, port);
-        log_info("Connection attempt to server %s port %d failed.", server, port);
-        return TRUE;
-    }
-
-    options_destroy(options);
-
-    log_info("we are leaving the registration process");
+    ui_ask_password_async(FALSE, _cmd_register_enter_cb, ctx, _register_context_free);
     return TRUE;
 }
 

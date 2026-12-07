@@ -238,10 +238,15 @@ win_toggle_attention(ProfWin* window)
 {
     return FALSE;
 }
-char*
-ui_ask_password(gboolean confirm)
+void
+ui_ask_password_async(gboolean confirm, ProfPromptCb callback, gpointer user_data, GDestroyNotify destroy_notify)
 {
-    return mock_ptr_type(char*);
+    char* pwd = mock_ptr_type(char*);
+    callback(pwd, user_data);
+    free(pwd);
+    if (destroy_notify) {
+        destroy_notify(user_data);
+    }
 }
 
 char*

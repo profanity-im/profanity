@@ -1000,15 +1000,11 @@ ui_win_unread(int index)
     }
 }
 
-char*
-ui_ask_password(gboolean confirm)
+void
+ui_ask_password_async(gboolean confirm, ProfPromptCb callback, gpointer user_data, GDestroyNotify destroy_notify)
 {
-    if (!confirm) {
-        status_bar_set_prompt("Enter password:");
-    } else {
-        status_bar_set_prompt("Confirm password:");
-    }
-    return inp_get_password();
+    const gchar* prompt = !confirm ? "Enter password:" : "Confirm password:";
+    inp_set_prompt(prompt, TRUE, callback, user_data, destroy_notify);
 }
 
 char*

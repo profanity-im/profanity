@@ -11,6 +11,7 @@
 #define UI_INPUTWIN_H
 
 #include <glib.h>
+#include "ui/ui.h"
 
 #define INP_WIN_MAX 1000
 
@@ -20,6 +21,9 @@ void inp_win_resize(void);
 void inp_put_back(void);
 void inp_suspend(void);
 void inp_resume(void);
+void inp_set_prompt(const gchar* prompt, gboolean is_password, ProfPromptCb callback, gpointer user_data, GDestroyNotify destroy_notify);
+void inp_clear_prompt(void);
+gboolean inp_is_prompt_active(void);
 gboolean inp_is_modal(void);
 void inp_quit_modal(void);
 char* inp_get_password(void);
