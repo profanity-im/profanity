@@ -66,7 +66,8 @@ typedef enum {
     ACTIVITY_ST_XA,
 } activity_state_t;
 
-static GTimer* reconnect_timer;
+static guint reconnect_source_id = 0;
+static gboolean is_reconnecting = FALSE;
 static activity_state_t activity_state;
 static resource_presence_t saved_presence;
 static gchar* saved_status;
@@ -74,6 +75,9 @@ static GHashTable* last_moods = NULL;
 
 static void _session_free_internals(void);
 static void _session_free_saved_details(void);
+static void _reconnect_timer_cancel(void);
+static void _reconnect_timer_start(void);
+static gboolean _session_reconnect_cb(gpointer user_data);
 
 static gchar*
 _session_get_resource(void)
@@ -110,13 +114,42 @@ _session_get_resource(void)
     return NULL;
 }
 
+static gboolean
+_session_reconnect_cb(gpointer user_data)
+{
+    reconnect_source_id = 0;
+    session_reconnect_now();
+    return G_SOURCE_REMOVE;
+}
+
+static void
+_reconnect_timer_cancel(void)
+{
+    is_reconnecting = FALSE;
+    if (reconnect_source_id != 0) {
+        g_source_remove(reconnect_source_id);
+        reconnect_source_id = 0;
+    }
+}
+
+static void
+_reconnect_timer_start(void)
+{
+    if (reconnect_source_id != 0) {
+        g_source_remove(reconnect_source_id);
+        reconnect_source_id = 0;
+    }
+    is_reconnecting = TRUE;
+    int reconnect_sec = prefs_get_reconnect();
+    if (reconnect_sec > 0) {
+        reconnect_source_id = g_timeout_add_seconds(reconnect_sec, _session_reconnect_cb, NULL);
+    }
+}
+
 static void
 _session_shutdown(void)
 {
-    if (reconnect_timer) {
-        g_timer_destroy(reconnect_timer);
-        reconnect_timer = NULL;
-    }
+    _reconnect_timer_cancel();
     _session_free_internals();
 
     chat_sessions_clear();
@@ -241,6 +274,8 @@ session_autoping_fail(void)
 void
 session_disconnect(void)
 {
+    _reconnect_timer_cancel();
+
     // if connected, send end stream and wait for response
     if (connection_get_status() == JABBER_CONNECTED) {
         log_info("Closing connection");
@@ -265,8 +300,6 @@ session_disconnect(void)
 void
 session_process_events(void)
 {
-    int reconnect_sec;
-
     jabber_conn_status_t conn_status = connection_get_status();
     switch (conn_status) {
     case JABBER_CONNECTED:
@@ -277,13 +310,6 @@ session_process_events(void)
         connection_check_events();
         break;
     case JABBER_DISCONNECTED:
-        reconnect_sec = prefs_get_reconnect();
-        if ((reconnect_sec != 0) && reconnect_timer) {
-            int elapsed_sec = g_timer_elapsed(reconnect_timer, NULL);
-            if (elapsed_sec > reconnect_sec) {
-                session_reconnect_now();
-            }
-        }
         break;
     case JABBER_RECONNECT:
         session_reconnect_now();
@@ -406,10 +432,7 @@ session_login_success(gboolean secured)
     const char* domain = connection_get_domain();
     iq_disco_items_request_onconnect(domain);
 
-    if ((prefs_get_reconnect() != 0) && reconnect_timer) {
-        g_timer_destroy(reconnect_timer);
-        reconnect_timer = NULL;
-    }
+    _reconnect_timer_cancel();
 
     message_pubsub_event_handler_add(STANZA_NS_MOOD, _receive_mood, NULL, NULL);
     if (prefs_get_boolean(PREF_MOOD)) {
@@ -423,24 +446,17 @@ session_login_failed(const xmpp_stream_error_t* const stream_error)
     gboolean is_conflict = (stream_error != NULL && stream_error->type == XMPP_SE_CONFLICT);
 
     if (is_conflict) {
-        if (reconnect_timer) {
-            g_timer_destroy(reconnect_timer);
-            reconnect_timer = NULL;
-        }
+        _reconnect_timer_cancel();
         auto_gchar gchar* resource = _session_get_resource();
         sv_ev_failed_login_conflict(resource, stream_error->text);
         _session_free_internals();
+    } else if (!is_reconnecting) {
+        log_debug("Connection handler: No reconnect timer");
+        sv_ev_failed_login();
+        _session_free_internals();
     } else {
-        if (reconnect_timer == NULL) {
-            log_debug("Connection handler: No reconnect timer");
-            sv_ev_failed_login();
-            _session_free_internals();
-        } else {
-            log_debug("Connection handler: Restarting reconnect timer");
-            if (prefs_get_reconnect() != 0) {
-                g_timer_start(reconnect_timer);
-            }
-        }
+        log_debug("Connection handler: Restarting reconnect timer");
+        _reconnect_timer_start();
     }
 
     connection_clear_data();
@@ -454,10 +470,7 @@ session_lost_connection(const xmpp_stream_error_t* const stream_error)
     gboolean is_conflict = (stream_error != NULL && stream_error->type == XMPP_SE_CONFLICT);
 
     if (is_conflict) {
-        if (reconnect_timer) {
-            g_timer_destroy(reconnect_timer);
-            reconnect_timer = NULL;
-        }
+        _reconnect_timer_cancel();
         auto_gchar gchar* resource = _session_get_resource();
         sv_ev_lost_connection_conflict(resource, stream_error->text);
         _session_free_internals();
@@ -465,8 +478,7 @@ session_lost_connection(const xmpp_stream_error_t* const stream_error)
         /* this callback also clears all cached data */
         sv_ev_lost_connection();
         if (prefs_get_reconnect() != 0) {
-            assert(reconnect_timer == NULL);
-            reconnect_timer = g_timer_new();
+            _reconnect_timer_start();
         } else {
             _session_free_internals();
         }
@@ -637,6 +649,12 @@ session_reconnect(gchar* altdomain, unsigned short altport)
 void
 session_reconnect_now(void)
 {
+    if (reconnect_source_id != 0) {
+        g_source_remove(reconnect_source_id);
+        reconnect_source_id = 0;
+    }
+    is_reconnecting = TRUE;
+
     // reconnect with account.
     if (saved_account.name) {
         ProfAccount* account = accounts_get_account(saved_account.name);
@@ -662,13 +680,17 @@ session_reconnect_now(void)
         }
 
         log_debug("Attempting reconnect with account %s", account->name);
-        connection_connect(jid, saved_account.passwd, server, port, account->tls_policy, account->auth_policy);
+        jabber_conn_status_t status = connection_connect(jid, saved_account.passwd, server, port, account->tls_policy, account->auth_policy);
+        if (status == JABBER_DISCONNECTED) {
+            _reconnect_timer_start();
+        }
         account_free(account);
     } else {
-        _session_connect(&saved_details);
+        jabber_conn_status_t status = _session_connect(&saved_details);
+        if (status == JABBER_DISCONNECTED) {
+            _reconnect_timer_start();
+        }
     }
-    if (reconnect_timer)
-        g_timer_start(reconnect_timer);
 }
 
 static void

@@ -90,8 +90,6 @@ prof_run(const gchar* const log_level, const gchar* const account_name, const gc
     g_timer_stop(waittimer);
     int waittime = 0;
     while (cont && !force_quit) {
-        session_check_autoaway();
-
         line = commands ? *commands : inp_readline();
         if (commands && line && memcmp(line, "/sleep", 6) == 0) {
             if (!g_timer_is_active(waittimer)) {
@@ -130,13 +128,7 @@ prof_run(const gchar* const log_level, const gchar* const account_name, const gc
             cont = TRUE;
         }
 
-#ifdef HAVE_LIBOTR
-        otr_poll();
-#endif
-        plugins_run_timed();
-        notify_remind();
         session_process_events();
-        iq_autoping_check();
         ui_update();
         while (g_main_context_iteration(NULL, FALSE))
             ;
@@ -186,6 +178,91 @@ _sigterm_cb(gpointer user_data)
     return G_SOURCE_CONTINUE;
 }
 
+static guint autoaway_timer_id = 0;
+static guint plugins_timer_id = 0;
+static guint remind_timer_id = 0;
+static guint autoping_timer_id = 0;
+#ifdef HAVE_LIBOTR
+static guint otr_timer_id = 0;
+#endif
+
+static gboolean
+_session_check_autoaway_cb(gpointer user_data)
+{
+    session_check_autoaway();
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+_plugins_run_timed_cb(gpointer user_data)
+{
+    plugins_run_timed();
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+_notify_remind_cb(gpointer user_data)
+{
+    notify_remind();
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean
+_iq_autoping_check_cb(gpointer user_data)
+{
+    iq_autoping_check();
+    return G_SOURCE_CONTINUE;
+}
+
+#ifdef HAVE_LIBOTR
+static gboolean
+_otr_poll_cb(gpointer user_data)
+{
+    otr_poll();
+    return G_SOURCE_CONTINUE;
+}
+#endif
+
+static void
+_timers_shutdown(void)
+{
+    if (autoaway_timer_id != 0) {
+        g_source_remove(autoaway_timer_id);
+        autoaway_timer_id = 0;
+    }
+    if (plugins_timer_id != 0) {
+        g_source_remove(plugins_timer_id);
+        plugins_timer_id = 0;
+    }
+    if (remind_timer_id != 0) {
+        g_source_remove(remind_timer_id);
+        remind_timer_id = 0;
+    }
+    if (autoping_timer_id != 0) {
+        g_source_remove(autoping_timer_id);
+        autoping_timer_id = 0;
+    }
+#ifdef HAVE_LIBOTR
+    if (otr_timer_id != 0) {
+        g_source_remove(otr_timer_id);
+        otr_timer_id = 0;
+    }
+#endif
+}
+
+static void
+_timers_init(void)
+{
+    autoaway_timer_id = g_timeout_add_seconds(1, _session_check_autoaway_cb, NULL);
+    plugins_timer_id = g_timeout_add_seconds(1, _plugins_run_timed_cb, NULL);
+    remind_timer_id = g_timeout_add_seconds(1, _notify_remind_cb, NULL);
+    autoping_timer_id = g_timeout_add_seconds(1, _iq_autoping_check_cb, NULL);
+#ifdef HAVE_LIBOTR
+    otr_timer_id = g_timeout_add_seconds(1, _otr_poll_cb, NULL);
+#endif
+    prof_add_shutdown_routine(_timers_shutdown);
+}
+
 static void
 _init(const gchar* const log_level, const gchar* const config_file, const gchar* const log_file, const gchar* const theme_name)
 {
@@ -197,6 +274,7 @@ _init(const gchar* const log_level, const gchar* const config_file, const gchar*
     g_unix_signal_add(SIGWINCH, _sigwinch_cb, NULL);
     g_unix_signal_add(SIGTERM, _sigterm_cb, NULL);
     g_unix_signal_add(SIGHUP, _sigterm_cb, NULL);
+    _timers_init();
     if (pthread_mutex_init(&lock, NULL) != 0) {
         log_error("Mutex init failed");
         exit(1);
