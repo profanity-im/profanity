@@ -24,6 +24,7 @@
 #include "config/files.h"
 #include "config/preferences.h"
 #include "event/server_events.h"
+#include "profanity.h"
 #include "xmpp/connection.h"
 #include "xmpp/session.h"
 #include "xmpp/stanza.h"
@@ -269,8 +270,10 @@ connection_connect(const char* const jid, const char* const passwd, const char* 
 
     if (connect_status == 0) {
         conn.conn_status = JABBER_CONNECTING;
+        prof_strophe_timer_start();
     } else {
         conn.conn_status = JABBER_DISCONNECTED;
+        prof_strophe_timer_stop();
     }
 
     return conn.conn_status;
@@ -501,6 +504,7 @@ _register_handler(xmpp_conn_t* xmpp_conn,
     case XMPP_CONN_DISCONNECT:
         log_debug("Disconnected");
         conn.conn_status = JABBER_DISCONNECTED;
+        prof_strophe_timer_stop();
         break;
 
     default:
@@ -534,8 +538,10 @@ connection_register(const gchar* const altdomain, int port, const gchar* const t
 
     if (connect_status == 0) {
         conn.conn_status = JABBER_RAW_CONNECTING;
+        prof_strophe_timer_start();
     } else {
         conn.conn_status = JABBER_DISCONNECTED;
+        prof_strophe_timer_stop();
     }
 
     return conn.conn_status;
@@ -557,6 +563,8 @@ connection_disconnect(void)
         conn.conn_status = JABBER_DISCONNECTED;
     }
 
+    prof_strophe_timer_stop();
+
     // can't free libstrophe objects while we're in the event loop
     if (!conn.xmpp_in_event_loop) {
         if (conn.xmpp_conn) {
@@ -575,6 +583,7 @@ connection_set_disconnected(void)
     g_clear_pointer(&conn.presence_message, g_free);
     g_clear_pointer(&conn.domain, g_free);
     conn.conn_status = JABBER_DISCONNECTED;
+    prof_strophe_timer_stop();
 }
 
 void
@@ -1130,12 +1139,16 @@ _connection_handler(xmpp_conn_t* const xmpp_conn, const xmpp_conn_event_t status
 
         // close stream response from server after disconnect is handled
         conn.conn_status = JABBER_DISCONNECTED;
+        prof_strophe_timer_stop();
 
         break;
 
     // connection failed
     case XMPP_CONN_FAIL:
         log_debug("Connection handler: XMPP_CONN_FAIL");
+        session_login_failed(NULL);
+        conn.conn_status = JABBER_DISCONNECTED;
+        prof_strophe_timer_stop();
         break;
 
     // unknown state

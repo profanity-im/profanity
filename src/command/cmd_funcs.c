@@ -1193,8 +1193,7 @@ gboolean
 cmd_quit(ProfWin* window, const gchar* const command, gchar** args)
 {
     log_info("Profanity is shutting down…");
-    if (prof_set_quit())
-        exit(0);
+    prof_set_quit();
     return FALSE;
 }
 
@@ -5869,7 +5868,6 @@ cmd_inpblock(ProfWin* window, const gchar* const command, gchar** args)
         if (res) {
             cons_show("Input blocking set to %d milliseconds.", intval);
             prefs_set_inpblock(intval);
-            inp_nonblocking(FALSE);
         } else {
             cons_show(err_msg);
         }

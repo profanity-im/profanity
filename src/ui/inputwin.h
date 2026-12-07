@@ -20,6 +20,8 @@ void inp_win_resize(void);
 void inp_put_back(void);
 void inp_suspend(void);
 void inp_resume(void);
+gboolean inp_is_modal(void);
+void inp_quit_modal(void);
 char* inp_get_password(void);
 char* inp_get_line(void);
 

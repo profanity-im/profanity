@@ -60,10 +60,10 @@ _ui_close(void)
     g_timer_destroy(ui_idle_time);
     notifier_uninit();
     cons_clear_alerts();
-    wins_destroy();
     inp_close();
     status_bar_close();
     free_title_bar();
+    wins_destroy();
     endwin();
     delwin(main_scr);
     main_scr = NULL;
@@ -109,6 +109,10 @@ ui_update(void)
     }
 
     ProfWin* current = wins_get_current();
+    if (current == NULL) {
+        return;
+    }
+
     if (current->layout->paged == 0) {
         win_move_to_end(current);
     }

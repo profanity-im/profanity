@@ -15,6 +15,7 @@
 
 #include "ui/window.h"
 #include "ui/ui.h"
+#include "ui/inputwin.h"
 #ifdef HAVE_LIBOTR
 #include "otr/otr.h"
 #endif
@@ -242,6 +243,17 @@ char*
 ui_get_line(void)
 {
     return NULL;
+}
+
+gboolean
+inp_is_modal(void)
+{
+    return FALSE;
+}
+
+void
+inp_quit_modal(void)
+{
 }
 
 void
@@ -675,17 +687,6 @@ ui_handle_login_account_success(ProfAccount* account, int secured)
 void
 ui_update_presence(const resource_presence_t resource_presence,
                    const char* const message, const char* const show)
-{
-}
-
-char*
-inp_readline(void)
-{
-    return NULL;
-}
-
-void
-inp_nonblocking(gboolean reset)
 {
 }
 
