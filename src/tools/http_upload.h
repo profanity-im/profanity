@@ -13,6 +13,7 @@
 #include <curl/curl.h>
 
 #include "ui/win_types.h"
+#include "tools/http_common.h"
 
 typedef struct http_upload_t
 {
@@ -33,6 +34,7 @@ typedef struct http_upload_t
     gchar* authorization;
     gchar* cookie;
     gchar* expires;
+    HTTPTlsConfig tls_config;
 } HTTPUpload;
 
 void http_upload_start(HTTPUpload* upload);

@@ -2616,7 +2616,6 @@ _http_upload_response_id_handler(xmpp_stanza_t* const stanza, void* const userda
             }
 
             http_upload_start(upload);
-            http_upload_add_upload(upload);
         } else {
             log_error("Invalid XML in HTTP Upload slot");
             http_upload_free(upload);

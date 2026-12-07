@@ -9553,7 +9553,6 @@ _download_install_plugin(ProfWin* window, gchar* url, gchar* path)
     download->silent = TRUE;
 
     plugin_download_start(download);
-    plugin_download_add_download(download);
     return TRUE;
 }
 
@@ -9572,7 +9571,6 @@ _url_http_method(ProfWin* window, const char* cmd_template, gchar* url, gchar* p
     download->silent = FALSE;
 
     http_download_start(download);
-    http_download_add_download(download);
 }
 
 static void

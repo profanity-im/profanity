@@ -68,6 +68,9 @@ _plugin_download_thread(GTask* task, gpointer source_object, gpointer task_data,
 void
 plugin_download_start(HTTPDownload* download)
 {
+    http_download_add_download(download);
+    http_tls_config_init(&download->tls_config);
+
     struct plugin_install_data* d = g_slice_new(struct plugin_install_data);
     d->path = g_strdup(download->filename);
     d->https_url = g_strdup(download->url);

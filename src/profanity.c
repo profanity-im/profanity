@@ -190,7 +190,6 @@ prof_set_quit(void)
         g_main_loop_quit(main_loop);
     }
 }
-
 static void
 _connect_default(const gchar* const account)
 {

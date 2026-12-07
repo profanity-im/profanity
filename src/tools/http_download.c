@@ -23,8 +23,6 @@
 #include "log.h"
 #include "event/client_events.h"
 #include "tools/http_download.h"
-#include "config/cafile.h"
-#include "config/preferences.h"
 #include "ui/ui.h"
 #include "ui/window.h"
 #include "ui/window_list.h"
@@ -137,6 +135,7 @@ _download_cleanup(gpointer user_data)
 {
     HTTPDownload* download = user_data;
     download_processes = g_slist_remove(download_processes, download);
+    http_tls_config_clear(&download->tls_config);
     g_free(download->filename);
     g_free(download->url);
     g_free(download->id);
@@ -249,15 +248,6 @@ http_file_get(HTTPDownload* download)
         goto out;
     }
 
-    gchar* cert_path = prefs_get_string(PREF_TLS_CERTPATH);
-    gchar* cafile = cafile_get_name();
-    ProfAccount* account = accounts_get_account(session_get_account_name());
-    gboolean insecure = FALSE;
-    if (account) {
-        insecure = account->tls_policy && strcmp(account->tls_policy, "trust") == 0;
-    }
-    account_free(account);
-
     curl = curl_easy_init();
 
     const char* fetch_url = is_aesgcm ? https_url : download->url;
@@ -278,16 +268,7 @@ http_file_get(HTTPDownload* download)
 
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 
-    if (cafile) {
-        curl_easy_setopt(curl, CURLOPT_CAINFO, cafile);
-    }
-    if (cert_path) {
-        curl_easy_setopt(curl, CURLOPT_CAPATH, cert_path);
-    }
-    if (insecure) {
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-    }
+    http_tls_config_apply(&download->tls_config, curl);
 
     if ((res = curl_easy_perform(curl)) != CURLE_OK) {
         err = g_strdup(curl_easy_strerror(res));
@@ -304,9 +285,6 @@ http_file_get(HTTPDownload* download)
             err = g_strdup(g_strerror(errno));
         }
     }
-
-    g_free(cafile);
-    g_free(cert_path);
 
     if (err || g_atomic_int_get(&download->cancel)) {
         if (is_aesgcm && tmpname) {
@@ -408,6 +386,9 @@ _http_download_thread(GTask* task, gpointer source_object, gpointer task_data, G
 void
 http_download_start(HTTPDownload* download)
 {
+    http_download_add_download(download);
+    http_tls_config_init(&download->tls_config);
+
     GTask* task = g_task_new(NULL, NULL, NULL, NULL);
     g_task_set_task_data(task, download, NULL);
     g_task_run_in_thread(task, _http_download_thread);
@@ -430,5 +411,7 @@ http_download_cancel_processes(ProfWin* window)
 void
 http_download_add_download(HTTPDownload* download)
 {
-    download_processes = g_slist_append(download_processes, download);
+    if (download && g_slist_find(download_processes, download) == NULL) {
+        download_processes = g_slist_append(download_processes, download);
+    }
 }

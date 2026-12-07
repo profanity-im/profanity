@@ -20,8 +20,6 @@
 #include "log.h"
 #include "event/client_events.h"
 #include "tools/http_upload.h"
-#include "config/cafile.h"
-#include "config/preferences.h"
 #include "ui/ui.h"
 #include "ui/window.h"
 #include "ui/window_list.h"
@@ -230,6 +228,7 @@ http_upload_free(HTTPUpload* upload)
     g_free(upload->authorization);
     g_free(upload->cookie);
     g_free(upload->expires);
+    http_tls_config_clear(&upload->tls_config);
     g_free(upload);
 }
 
@@ -314,7 +313,10 @@ _http_file_put(HTTPUpload* upload)
     CURL* curl;
     CURLcode res;
 
-    upload->cancel = 0;
+    if (g_atomic_int_get(&upload->cancel)) {
+        return NULL;
+    }
+
     upload->bytes_sent = 0;
     upload->last_perc = 0;
 
@@ -323,15 +325,6 @@ _http_file_put(HTTPUpload* upload)
         msg = g_strdup(FALLBACK_MSG);
     }
     _post_upload_initial_print(upload->window, upload->put_url, msg);
-
-    auto_gchar gchar* cert_path = prefs_get_string(PREF_TLS_CERTPATH);
-    auto_gchar gchar* cafile = cafile_get_name();
-    gboolean insecure = FALSE;
-    ProfAccount* account = accounts_get_account(session_get_account_name());
-    if (account) {
-        insecure = account->tls_policy && strcmp(account->tls_policy, "trust") == 0;
-    }
-    account_free(account);
 
     curl = curl_easy_init();
 
@@ -396,16 +389,7 @@ _http_file_put(HTTPUpload* upload)
 
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "profanity");
 
-    if (cafile) {
-        curl_easy_setopt(curl, CURLOPT_CAINFO, cafile);
-    }
-    if (cert_path) {
-        curl_easy_setopt(curl, CURLOPT_CAPATH, cert_path);
-    }
-    if (insecure) {
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-    }
+    http_tls_config_apply(&upload->tls_config, curl);
 
     log_info("Starting HTTP upload for '%s' (%zu bytes) to %s", upload->filename, (size_t)upload->filesize, upload->put_url);
 
@@ -448,6 +432,9 @@ _http_upload_thread(GTask* task, gpointer source_object, gpointer task_data, GCa
 void
 http_upload_start(HTTPUpload* upload)
 {
+    http_upload_add_upload(upload);
+    http_tls_config_init(&upload->tls_config);
+
     GTask* task = g_task_new(NULL, NULL, _on_upload_complete, upload);
     g_task_set_task_data(task, upload, NULL);
     g_task_run_in_thread(task, _http_upload_thread);
@@ -504,5 +491,7 @@ http_upload_cancel_processes(ProfWin* window)
 void
 http_upload_add_upload(HTTPUpload* upload)
 {
-    upload_processes = g_slist_append(upload_processes, upload);
+    if (upload && g_slist_find(upload_processes, upload) == NULL) {
+        upload_processes = g_slist_append(upload_processes, upload);
+    }
 }

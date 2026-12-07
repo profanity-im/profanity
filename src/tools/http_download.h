@@ -27,6 +27,7 @@ typedef struct http_download_t
     int cancel;
     int last_perc;
     gboolean silent;
+    HTTPTlsConfig tls_config;
 } HTTPDownload;
 
 void http_file_get(HTTPDownload* download);
