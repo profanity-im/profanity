@@ -32,7 +32,7 @@ int prof_pid = 0;
 char* config_orig;
 char* data_orig;
 
-int current_port = 5230;
+int current_port = 0;
 
 int fd = 0;
 
@@ -288,17 +288,9 @@ init_prof_test(void** state)
 
     usleep(1000 * 2000); // 2s delay between tests to let OS recover
 
-    int res = -1;
     int port = 0;
-    for (int i = 0; i < 5; i++) {
-        port = current_port + (i * 10);
-        res = stbbr_start(STBBR_LOGDEBUG, &port, 0);
-        if (res == 0 && port > 0) {
-            break;
-        }
-    }
-
-    if (res != 0 || port == 0) {
+    int res = stbbr_start(STBBR_LOGDEBUG, &port, 0);
+    if (res != 0 || port <= 0) {
         assert_true(FALSE);
         return -1;
     }
@@ -385,7 +377,10 @@ close_prof_test(void** state)
     }
 
     stbbr_stop();
-    current_port += 10;
+    if (fd > 0) {
+        close(fd);
+        fd = -1;
+    }
     usleep(1000 * 500); // 500ms delay after stop
     return 0;
 }
