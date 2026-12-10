@@ -158,6 +158,7 @@ statusbar.selected.char=
 statusbar.self=
 statusbar.show.name=
 statusbar.show.number=
+statusbar.show.read=
 statusbar.tablen=
 statusbar.tabs=
 statuses.chat=

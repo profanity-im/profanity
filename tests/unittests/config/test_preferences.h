@@ -14,5 +14,6 @@ void theme_trackbar_char__tests(void** state);
 void theme_statusbar_selected_char__tests(void** state);
 void theme_roster_resource_and_status__tests(void** state);
 void theme_statusbar_prompt__tests(void** state);
+void theme_statusbar_show_read__tests(void** state);
 
 #endif

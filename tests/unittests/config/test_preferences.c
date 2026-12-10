@@ -314,3 +314,28 @@ theme_statusbar_prompt__tests(void** state)
     remove(theme_file);
     rmdir(themes_dir);
 }
+
+void
+theme_statusbar_show_read__tests(void** state)
+{
+    assert_true(prefs_get_boolean(PREF_STATUSBAR_SHOW_READ));
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testshowread", NULL);
+    const gchar* content = "[ui]\n"
+                           "statusbar.show.read=false\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testshowread", TRUE));
+
+    assert_false(prefs_get_boolean(PREF_STATUSBAR_SHOW_READ));
+
+    remove(theme_file);
+    rmdir(themes_dir);
+
+    prefs_set_boolean(PREF_STATUSBAR_SHOW_READ, TRUE);
+}
