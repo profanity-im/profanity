@@ -8,5 +8,6 @@ void win_print_wrapped__aligns__after_sentence_gap_at_line_edge(void** state);
 void win_print_wrapped__aligns__ordinary_wrap(void** state);
 void win_print_wrapped__handles__null_inputs(void** state);
 void win_indent_sep__pads__to_absolute_columns(void** state);
+void win_indent_sep__handles__wide_separator(void** state);
 
 #endif

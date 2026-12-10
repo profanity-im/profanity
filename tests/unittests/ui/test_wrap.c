@@ -151,3 +151,28 @@ win_indent_sep__pads__to_absolute_columns(void** state)
 
     delwin(pad);
 }
+
+void
+win_indent_sep__handles__wide_separator(void** state)
+{
+    // NULL window must return safely
+    win_indent_sep(NULL, MSG_COL, SEP_COL, "|", 0);
+
+    WINDOW* pad = newpad(10, PAD_COLS);
+    assert_non_null(pad);
+
+    // full-width vertical bar (U+FF5C) has display length 2
+    const gchar* wide_sep = "\xef\xbd\x9c";
+
+    // overshoots size: sep_col 20 + 2 columns = 22 > 21 (MSG_COL)
+    // must fall back to spaces up to size without drawing the separator
+    wmove(pad, 0, 0);
+    win_indent_sep(pad, MSG_COL, 20, wide_sep, 0);
+    assert_int_equal(MSG_COL, getcurx(pad));
+
+    char row[PAD_COLS + 1];
+    _get_row(pad, 0, row, PAD_COLS);
+    assert_int_equal(' ', row[20]);
+
+    delwin(pad);
+}

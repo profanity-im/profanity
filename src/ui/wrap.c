@@ -36,6 +36,10 @@ win_indent(WINDOW* win, int size)
 void
 win_indent_sep(WINDOW* win, int size, int sep_col, const gchar* sep_char, int sep_colour)
 {
+    if (!win) {
+        return;
+    }
+
     // size and sep_col are absolute columns, filled from wherever the
     // cursor is - when a word ends exactly in the last column the pad
     // wraps immediately and the caller consumes only the first following
@@ -44,7 +48,9 @@ win_indent_sep(WINDOW* win, int size, int sep_col, const gchar* sep_char, int se
     // columns from the cursor would then shift the whole line right
     int curx = getcurx(win);
     gboolean has_sep = sep_char && sep_char[0] != '\0';
-    if (!has_sep || sep_col < curx || sep_col >= size) {
+    int sep_len = has_sep ? utf8_display_len(sep_char) : 0;
+
+    if (!has_sep || sep_col < curx || sep_col + sep_len > size) {
         win_indent(win, size - curx);
         return;
     }
@@ -53,7 +59,7 @@ win_indent_sep(WINDOW* win, int size, int sep_col, const gchar* sep_char, int se
     wattron(win, sep_colour);
     waddstr(win, sep_char);
     wattroff(win, sep_colour);
-    win_indent(win, size - sep_col - utf8_display_len(sep_char));
+    win_indent(win, size - sep_col - sep_len);
 }
 
 void
