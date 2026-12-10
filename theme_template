@@ -160,6 +160,7 @@ statusbar.show.name=
 statusbar.show.number=
 statusbar.show.read=
 statusbar.tablen=
+statusbar.tabmode=
 statusbar.tabs=
 statuses.chat=
 statuses.console=

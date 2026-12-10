@@ -325,6 +325,13 @@ _load_preferences(void)
     _set_string_preference("titlebar.muc.title", PREF_TITLEBAR_MUC_TITLE);
     _set_string_preference("titlebar.typing.text", PREF_TITLEBAR_TYPING_TEXT);
 
+    if (g_key_file_has_key(theme, "ui", "statusbar.tabmode", NULL)) {
+        auto_gchar gchar* val = g_key_file_get_string(theme, "ui", "statusbar.tabmode", NULL);
+        if (g_strcmp0(val, "default") == 0 || g_strcmp0(val, "dynamic") == 0 || g_strcmp0(val, "actlist") == 0) {
+            prefs_set_string(PREF_STATUSBAR_TABMODE, val);
+        }
+    }
+
     // load ints from theme and set them to prefs
     // with custom set functions
     if (g_key_file_has_key(theme, "ui", "statusbar.tabs", NULL)) {

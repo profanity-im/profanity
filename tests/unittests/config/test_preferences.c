@@ -339,3 +339,39 @@ theme_statusbar_show_read__tests(void** state)
 
     prefs_set_boolean(PREF_STATUSBAR_SHOW_READ, TRUE);
 }
+
+void
+theme_statusbar_tabmode__tests(void** state)
+{
+    auto_gchar gchar* def = prefs_get_string(PREF_STATUSBAR_TABMODE);
+    assert_string_equal("default", def);
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testtabmode", NULL);
+    const gchar* content = "[ui]\n"
+                           "statusbar.tabmode=actlist\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testtabmode", TRUE));
+
+    auto_gchar gchar* val_act = prefs_get_string(PREF_STATUSBAR_TABMODE);
+    assert_string_equal("actlist", val_act);
+
+    const gchar* invalid_content = "[ui]\n"
+                                   "statusbar.tabmode=invalidmode\n";
+    assert_true(g_file_set_contents(theme_file, invalid_content, -1, &error));
+
+    assert_true(theme_load("testtabmode", TRUE));
+
+    auto_gchar gchar* val_still_act = prefs_get_string(PREF_STATUSBAR_TABMODE);
+    assert_string_equal("actlist", val_still_act);
+
+    remove(theme_file);
+    rmdir(themes_dir);
+
+    prefs_set_string(PREF_STATUSBAR_TABMODE, "default");
+}
