@@ -1,9 +1,14 @@
 #include "prof_cmocka.h"
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <glib.h>
 
+#include "common.h"
 #include "config/preferences.h"
+#include "config/files.h"
+#include "config/theme.h"
+#include "config/test_preferences.h"
 
 void
 prefs_get_string__returns__all_for_console_default(void** state)
@@ -58,4 +63,31 @@ prefs_encryption_chars__update__when_set(void** state)
 
     assert_true(prefs_set_omemo_char("&"));
     assert_string_equal("&", prefs_get_omemo_char());
+}
+
+void
+theme_load__sets_encryption_chars(void** state)
+{
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testtheme", NULL);
+    const gchar* content = "[ui]\n"
+                           "otr.char=#\n"
+                           "pgp.char=@\n"
+                           "ox.char=^\n"
+                           "omemo.char=&\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testtheme", TRUE));
+
+    assert_string_equal("#", prefs_get_otr_char());
+    assert_string_equal("@", prefs_get_pgp_char());
+    assert_string_equal("^", prefs_get_ox_char());
+    assert_string_equal("&", prefs_get_omemo_char());
+
+    remove(theme_file);
+    rmdir(themes_dir);
 }

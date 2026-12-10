@@ -434,6 +434,13 @@ _load_preferences(void)
         }
     }
 
+    if (g_key_file_has_key(theme, "ui", "ox.char", NULL)) {
+        auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "ox.char", NULL);
+        if (ch && g_utf8_strlen(ch, 4) == 1) {
+            prefs_set_ox_char(ch);
+        }
+    }
+
     if (g_key_file_has_key(theme, "ui", "omemo.char", NULL)) {
         auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "omemo.char", NULL);
         if (ch && g_utf8_strlen(ch, 4) == 1) {
