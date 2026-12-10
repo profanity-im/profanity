@@ -16,6 +16,7 @@ titlebar.dnd=red
 titlebar.xa=orange4
 statusbar=black
 statusbar.text=default
+statusbar.prompt=default
 statusbar.brackets=default
 statusbar.active=default
 statusbar.new=yellow

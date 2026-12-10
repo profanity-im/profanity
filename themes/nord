@@ -16,6 +16,7 @@ titlebar.xa=lightsalmon3
 
 statusbar=grey27
 statusbar.text=grey89
+statusbar.prompt=grey89
 statusbar.time=grey37
 statusbar.brackets=grey37
 statusbar.active=darkslategray3

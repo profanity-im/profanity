@@ -16,6 +16,7 @@ titlebar.xa=Grey66
 
 statusbar=Grey19
 statusbar.text=NavajoWhite1
+statusbar.prompt=NavajoWhite1
 statusbar.time=DarkOliveGreen3
 statusbar.brackets=IndianRed
 statusbar.active=Grey66

@@ -16,6 +16,7 @@ titlebar.xa=sandybrown
 
 statusbar=grey19
 statusbar.text=lightsteelblue1
+statusbar.prompt=lightsteelblue1
 statusbar.time=mediumpurple4
 statusbar.brackets=mediumpurple4
 statusbar.active=skyblue1
