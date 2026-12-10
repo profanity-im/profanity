@@ -490,7 +490,10 @@ _status_bar_draw_maintext(guint pos)
     auto_gchar gchar* self = prefs_get_string(PREF_STATUSBAR_SELF);
 
     if (statusbar->prompt) {
+        int prompt_attrs = theme_attrs(THEME_STATUS_PROMPT);
+        wattron(statusbar_win, prompt_attrs);
         mvwprintw(statusbar_win, 0, pos, "%s", statusbar->prompt);
+        wattroff(statusbar_win, prompt_attrs);
         return utf8_display_len(statusbar->prompt);
     }
 

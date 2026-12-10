@@ -563,6 +563,9 @@ main(int argc, char* argv[])
         cmocka_unit_test_setup_teardown(theme_roster_resource_and_status__tests,
                                         load_preferences,
                                         close_preferences),
+        cmocka_unit_test_setup_teardown(theme_statusbar_prompt__tests,
+                                        load_preferences,
+                                        close_preferences),
 
         cmocka_unit_test_setup_teardown(sv_ev_contact_online__shows__presence_in_console_when_set_online,
                                         load_preferences,

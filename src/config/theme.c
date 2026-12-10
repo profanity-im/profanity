@@ -101,6 +101,7 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("statusbar.current"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("statusbar.new"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.time"), g_strdup("white"));
+    g_hash_table_insert(defaults, g_strdup("statusbar.prompt"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("me"), g_strdup("yellow"));
     g_hash_table_insert(defaults, g_strdup("them"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("receipt.sent"), g_strdup("red"));
@@ -784,6 +785,9 @@ theme_attrs(theme_item_t attrs)
     case THEME_STATUS_TIME:
         _theme_prep_fgnd("statusbar.time", lookup_str, &bold);
         break;
+    case THEME_STATUS_PROMPT:
+        _theme_prep_fgnd("statusbar.prompt", lookup_str, &bold);
+        break;
     case THEME_ME:
         _theme_prep_fgnd("me", lookup_str, &bold);
         break;
@@ -1034,6 +1038,7 @@ theme_attrs(theme_item_t attrs)
     case THEME_STATUS_CURRENT:
     case THEME_STATUS_NEW:
     case THEME_STATUS_TIME:
+    case THEME_STATUS_PROMPT:
         _theme_prep_bgnd("statusbar", "blue", lookup_str);
         break;
     default:

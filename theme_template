@@ -62,6 +62,7 @@ statusbar.active=
 statusbar.brackets=
 statusbar.current=
 statusbar.new=
+statusbar.prompt=
 statusbar.text=
 statusbar.time=
 statusbar=

@@ -285,3 +285,32 @@ theme_roster_resource_and_status__tests(void** state)
     remove(theme_file);
     rmdir(themes_dir);
 }
+
+void
+theme_statusbar_prompt__tests(void** state)
+{
+    theme_init("default");
+    auto_gchar gchar* default_val = theme_get_string("statusbar.prompt");
+    assert_string_equal("white", default_val);
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testprompt", NULL);
+    const gchar* content = "[colours]\n"
+                           "statusbar.prompt=bold_yellow\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testprompt", FALSE));
+
+    auto_gchar gchar* custom_val = theme_get_string("statusbar.prompt");
+    assert_string_equal("bold_yellow", custom_val);
+
+    int attrs = theme_attrs(THEME_STATUS_PROMPT);
+    assert_true(attrs != 0);
+
+    remove(theme_file);
+    rmdir(themes_dir);
+}

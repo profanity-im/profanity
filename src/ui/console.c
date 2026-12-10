@@ -2460,6 +2460,7 @@ cons_theme_properties(void)
     _cons_theme_bar_prop(console, THEME_STATUS_CURRENT, "statusbar.current");
     _cons_theme_bar_prop(console, THEME_STATUS_NEW, "statusbar.new");
     _cons_theme_bar_prop(console, THEME_STATUS_TIME, "statusbar.time");
+    _cons_theme_bar_prop(console, THEME_STATUS_PROMPT, "statusbar.prompt");
 
     _cons_theme_prop(console, THEME_TIME, "main.time");
     _cons_theme_prop(console, THEME_TEXT, "main.text");
