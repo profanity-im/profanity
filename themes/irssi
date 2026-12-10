@@ -122,7 +122,6 @@ roster.private.char=+
 roster.count=unread
 roster.count.zero=true
 privileges=true
-presence=true
 intype=true
 enc.warn=true
 tls.show=true
