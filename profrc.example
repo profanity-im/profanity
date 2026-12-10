@@ -7,7 +7,7 @@
 splash=true
 
 # Theme name to load from the themes folder.
-# Possible values: default, aqua, gruvbox, solarized-dark, etc. (Default: default)
+# Possible values: all files in the themes folder
 theme=default
 
 # Show active conversation/window title in terminal emulator title.
