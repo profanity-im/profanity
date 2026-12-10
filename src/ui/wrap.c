@@ -108,11 +108,14 @@ win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pa
             wordlen = utf8_display_len(word);
 
             size_t curx = (size_t)getcurx(win);
-            int cury;
+            int cury = getcury(win);
+            gboolean firstline = (cury == starty);
+            size_t min_x = firstline ? indent : (indent + pad_indent);
+            size_t effective_curx = (curx < min_x) ? min_x : curx;
             size_t maxx = getmaxx(win);
 
             // wrap required
-            if (curx + wordlen > maxx) {
+            if (effective_curx + wordlen > maxx) {
                 int linelen = maxx - (indent + pad_indent);
 
                 // word larger than line

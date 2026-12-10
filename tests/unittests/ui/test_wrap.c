@@ -116,6 +116,33 @@ win_print_wrapped__aligns__ordinary_wrap(void** state)
 }
 
 void
+win_print_wrapped__wraps__when_cursor_at_col_zero_and_word_exceeds_line_budget(void** state)
+{
+    WINDOW* pad = newpad(10, PAD_COLS);
+    assert_non_null(pad);
+    wmove(pad, 0, MSG_COL);
+
+    // first word fills row 0 to the margin (19 chars at col 21 = col 40)
+    // cursor wraps to row 1 col 0. Second word (25 chars) exceeds linelen (19)
+    // and must be split with separators and indents on row 1 and row 2.
+    win_print_wrapped(pad, "aaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbb", MSG_COL, 0, SEP_COL, "|", 0);
+
+    char row[PAD_COLS + 1];
+    _get_row(pad, 0, row, PAD_COLS);
+    assert_memory_equal(&row[MSG_COL], "aaaaaaaaaaaaaaaaaaa", 19);
+
+    _get_row(pad, 1, row, PAD_COLS);
+    assert_int_equal('|', row[SEP_COL]);
+    assert_memory_equal(&row[MSG_COL], "bbbbbbbbbbbbbbbbbbb", 19);
+
+    _get_row(pad, 2, row, PAD_COLS);
+    assert_int_equal('|', row[SEP_COL]);
+    assert_memory_equal(&row[MSG_COL], "bbbbbb", 6);
+
+    delwin(pad);
+}
+
+void
 win_print_wrapped__handles__null_inputs(void** state)
 {
     WINDOW* pad = newpad(10, PAD_COLS);
