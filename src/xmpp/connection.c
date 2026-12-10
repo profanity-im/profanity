@@ -134,11 +134,23 @@ connection_init(void)
     _random_bytes_init();
 }
 
+static gboolean stanzas_received_in_pass = FALSE;
+
+void
+connection_notify_stanza_received(void)
+{
+    stanzas_received_in_pass = TRUE;
+}
+
 void
 connection_check_events(void)
 {
     conn.xmpp_in_event_loop = TRUE;
-    xmpp_run_once(conn.xmpp_ctx, 10);
+    gint max_passes = 50;
+    do {
+        stanzas_received_in_pass = FALSE;
+        xmpp_run_once(conn.xmpp_ctx, 0);
+    } while (stanzas_received_in_pass && --max_passes > 0);
     conn.xmpp_in_event_loop = FALSE;
 }
 

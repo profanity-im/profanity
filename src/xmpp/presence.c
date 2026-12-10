@@ -333,6 +333,7 @@ static int
 _presence_handler(xmpp_conn_t* const conn, xmpp_stanza_t* const stanza, void* const userdata)
 {
     log_debug("Presence stanza handler fired");
+    connection_notify_stanza_received();
     autoping_timer_extend();
 
     char* text = NULL;
