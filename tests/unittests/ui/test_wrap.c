@@ -7,6 +7,7 @@
 #include "config.h"
 
 #include "ui/wrap.h"
+#include "ui/test_wrap.h"
 
 // the wrap routines draw into a real curses pad; set one up against a
 // headless screen writing to /dev/null so cell contents can be asserted
@@ -110,6 +111,23 @@ win_print_wrapped__aligns__ordinary_wrap(void** state)
     _get_row(pad, 1, row, PAD_COLS);
     assert_int_equal('|', row[SEP_COL]);
     assert_memory_equal(&row[MSG_COL], "bbbbbbbbbbbbbbbb", 16);
+
+    delwin(pad);
+}
+
+void
+win_print_wrapped__handles__null_inputs(void** state)
+{
+    WINDOW* pad = newpad(10, PAD_COLS);
+    assert_non_null(pad);
+
+    // NULL message must return safely without crashing or writing
+    win_print_wrapped(pad, NULL, MSG_COL, 0, SEP_COL, "|", 0);
+    assert_int_equal(0, getcury(pad));
+    assert_int_equal(0, getcurx(pad));
+
+    // NULL window must return safely
+    win_print_wrapped(NULL, "test message", MSG_COL, 0, SEP_COL, "|", 0);
 
     delwin(pad);
 }
