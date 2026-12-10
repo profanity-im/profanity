@@ -94,6 +94,7 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("titlebar.xa"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("titlebar.scrolled"), g_strdup("default"));
     g_hash_table_insert(defaults, g_strdup("titlebar.attention"), g_strdup("white"));
+    g_hash_table_insert(defaults, g_strdup("titlebar.typing"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.text"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.brackets"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("statusbar.active"), g_strdup("cyan"));
@@ -745,6 +746,9 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_XA:
         _theme_prep_fgnd("titlebar.xa", lookup_str, &bold);
         break;
+    case THEME_TITLE_TYPING:
+        _theme_prep_fgnd("titlebar.typing", lookup_str, &bold);
+        break;
     case THEME_STATUS_TEXT:
         _theme_prep_fgnd("statusbar.text", lookup_str, &bold);
         break;
@@ -998,6 +1002,7 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_CHAT:
     case THEME_TITLE_DND:
     case THEME_TITLE_XA:
+    case THEME_TITLE_TYPING:
         _theme_prep_bgnd("titlebar", "blue", lookup_str);
         break;
     case THEME_STATUS_TEXT:

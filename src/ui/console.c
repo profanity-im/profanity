@@ -2445,6 +2445,7 @@ cons_theme_properties(void)
     _cons_theme_bar_prop(console, THEME_TITLE_ENCRYPTED, "titlebar.encrypted");
     _cons_theme_bar_prop(console, THEME_TITLE_UNTRUSTED, "titlebar.untrusted");
     _cons_theme_bar_prop(console, THEME_TITLE_TRUSTED, "titlebar.trusted");
+    _cons_theme_bar_prop(console, THEME_TITLE_TYPING, "titlebar.typing");
 
     _cons_theme_bar_prop(console, THEME_TITLE_CHAT, "titlebar.chat");
     _cons_theme_bar_prop(console, THEME_TITLE_ONLINE, "titlebar.online");

@@ -206,7 +206,11 @@ _title_bar_draw(void)
         _show_scrolled(current);
 
         if (typing) {
-            wprintw(win, " (typing...)");
+            int typing_attrs = theme_attrs(THEME_TITLE_TYPING);
+            wprintw(win, " ");
+            wattron(win, typing_attrs);
+            wprintw(win, "(typing...)");
+            wattroff(win, typing_attrs);
         }
     } else if (current && current->type == WIN_MUC) {
         ProfMucWin* mucwin = (ProfMucWin*)current;
