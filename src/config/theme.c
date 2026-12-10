@@ -458,6 +458,13 @@ _load_preferences(void)
         }
     }
 
+    if (g_key_file_has_key(theme, "ui", "trackbar.char", NULL)) {
+        auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "trackbar.char", NULL);
+        if (ch && g_utf8_strlen(ch, 4) == 1) {
+            prefs_set_trackbar_char(ch);
+        }
+    }
+
     // load window positions
     if (g_key_file_has_key(theme, "ui", "titlebar.position", NULL) && g_key_file_has_key(theme, "ui", "mainwin.position", NULL) && g_key_file_has_key(theme, "ui", "statusbar.position", NULL) && g_key_file_has_key(theme, "ui", "inputwin.position", NULL)) {
 

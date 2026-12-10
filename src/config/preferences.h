@@ -279,6 +279,10 @@ void prefs_set_occupants_indent(gint value);
 gchar* prefs_get_correction_char(void);
 void prefs_set_correction_char(gchar* ch);
 
+gchar* prefs_get_trackbar_char(void);
+void prefs_set_trackbar_char(gchar* ch);
+void prefs_clear_trackbar_char(void);
+
 void prefs_set_tray_timer(gint value);
 gint prefs_get_tray_timer(void);
 

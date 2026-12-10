@@ -2078,12 +2078,17 @@ win_print_trackbar(ProfWin* window)
 {
     _win_ensure_pad_capacity(window, window->layout->win, getcury(window->layout->win));
     int cols = getmaxx(window->layout->win);
+    auto_gchar gchar* trackbar_char = prefs_get_trackbar_char();
+    int ch_width = utf8_display_len(trackbar_char);
+    if (ch_width <= 0) {
+        ch_width = 1;
+    }
 
     wbkgdset(window->layout->win, theme_attrs(THEME_TRACKBAR));
     wattron(window->layout->win, theme_attrs(THEME_TRACKBAR));
 
-    for (int i = 1; i <= cols; i++) {
-        wprintw(window->layout->win, "-");
+    for (int i = 0; i + ch_width <= cols; i += ch_width) {
+        wprintw(window->layout->win, "%s", trackbar_char);
     }
 
     wattroff(window->layout->win, theme_attrs(THEME_TRACKBAR));

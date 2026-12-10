@@ -1311,6 +1311,30 @@ prefs_set_correction_char(gchar* ch)
     }
 }
 
+gchar*
+prefs_get_trackbar_char(void)
+{
+    gchar* resultstr = g_key_file_get_string(prefs, PREF_GROUP_UI, "trackbar.char", NULL);
+
+    return resultstr ? resultstr : g_strdup("-");
+}
+
+void
+prefs_set_trackbar_char(gchar* ch)
+{
+    if (g_utf8_strlen(ch, 4) == 1) {
+        g_key_file_set_string(prefs, PREF_GROUP_UI, "trackbar.char", ch);
+    } else {
+        log_error("Could not set trackbar char: %s", ch);
+    }
+}
+
+void
+prefs_clear_trackbar_char(void)
+{
+    g_key_file_remove_key(prefs, PREF_GROUP_UI, "trackbar.char", NULL);
+}
+
 gboolean
 prefs_add_room_notify_trigger(const gchar* const text)
 {
