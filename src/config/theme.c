@@ -93,6 +93,7 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("titlebar.dnd"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("titlebar.xa"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("titlebar.scrolled"), g_strdup("default"));
+    g_hash_table_insert(defaults, g_strdup("titlebar.attention"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.text"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.brackets"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("statusbar.active"), g_strdup("cyan"));
@@ -711,6 +712,9 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_SCROLLED:
         _theme_prep_fgnd("titlebar.scrolled", lookup_str, &bold);
         break;
+    case THEME_TITLE_ATTENTION:
+        _theme_prep_fgnd("titlebar.attention", lookup_str, &bold);
+        break;
     case THEME_TITLE_UNENCRYPTED:
         _theme_prep_fgnd("titlebar.unencrypted", lookup_str, &bold);
         break;
@@ -983,6 +987,7 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_TEXT:
     case THEME_TITLE_BRACKET:
     case THEME_TITLE_SCROLLED:
+    case THEME_TITLE_ATTENTION:
     case THEME_TITLE_UNENCRYPTED:
     case THEME_TITLE_ENCRYPTED:
     case THEME_TITLE_UNTRUSTED:

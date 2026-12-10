@@ -2439,6 +2439,7 @@ cons_theme_properties(void)
     _cons_theme_bar_prop(console, THEME_TITLE_BRACKET, "titlebar.brackets");
 
     _cons_theme_bar_prop(console, THEME_TITLE_SCROLLED, "titlebar.scrolled");
+    _cons_theme_bar_prop(console, THEME_TITLE_ATTENTION, "titlebar.attention");
 
     _cons_theme_bar_prop(console, THEME_TITLE_UNENCRYPTED, "titlebar.unencrypted");
     _cons_theme_bar_prop(console, THEME_TITLE_ENCRYPTED, "titlebar.encrypted");

@@ -7,5 +7,6 @@ void prefs_get_string__returns__none_for_muc_default(void** state);
 void prefs_encryption_chars__return__defaults(void** state);
 void prefs_encryption_chars__update__when_set(void** state);
 void theme_load__sets_encryption_chars(void** state);
+void theme_titlebar_attention__tests(void** state);
 
 #endif

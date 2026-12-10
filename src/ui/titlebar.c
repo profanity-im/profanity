@@ -224,17 +224,17 @@ _title_bar_draw(void)
 static void
 _show_attention(ProfWin* current, gboolean attention)
 {
-    int bracket_attrs = theme_attrs(THEME_TITLE_BRACKET);
-    int text_attrs = theme_attrs(THEME_TITLE_TEXT);
-
     if (attention) {
+        int bracket_attrs = theme_attrs(THEME_TITLE_BRACKET);
+        int attention_attrs = theme_attrs(THEME_TITLE_ATTENTION);
+
         wprintw(win, " ");
         wattron(win, bracket_attrs);
         wprintw(win, "[");
         wattroff(win, bracket_attrs);
-        wattron(win, text_attrs);
+        wattron(win, attention_attrs);
         wprintw(win, "ATTENTION");
-        wattroff(win, text_attrs);
+        wattroff(win, attention_attrs);
         wattron(win, bracket_attrs);
         wprintw(win, "]");
         wattroff(win, bracket_attrs);
