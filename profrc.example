@@ -58,14 +58,6 @@ wrap=true
 # Possible values: true, false (Default: true)
 mood=true
 
-# Milliseconds to wait/block input during UI lag protection.
-# Possible values: Integer in milliseconds (Default: 1000)
-inpblock=1000
-
-# Use dynamic typing blocks.
-# Possible values: true, false (Default: true)
-inpblock.dynamic=true
-
 # Warn when sending unencrypted messages to encrypted contacts.
 # Possible values: true, false (Default: true)
 enc.warn=true

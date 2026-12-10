@@ -26,6 +26,11 @@
 #include "xmpp/xmpp.h"
 #include "xmpp/roster_list.h"
 #include "tools/http_upload.h"
+#include "tools/http_download.h"
+
+#ifdef HAVE_TRAY
+#include "ui/tray.h"
+#endif
 
 #ifdef HAVE_OMEMO
 #include "omemo/omemo.h"
@@ -351,6 +356,9 @@ wins_set_current_by_num(int i)
                 status_bar_active(1, conswin->type, "console");
             }
         }
+#ifdef HAVE_TRAY
+        tray_update();
+#endif
     }
 }
 
@@ -469,6 +477,16 @@ wins_get_num(ProfWin* window)
     return -1;
 }
 
+gboolean
+wins_is_valid(ProfWin* window)
+{
+    if (window == NULL || windows == NULL) {
+        return FALSE;
+    }
+
+    return wins_get_num(window) != -1;
+}
+
 int
 wins_get_current_num(void)
 {
@@ -490,8 +508,9 @@ wins_close_by_num(int i)
 
         ProfWin* window = wins_get_by_num(i);
         if (window) {
-            // cancel upload processes of this window
+            // cancel file transfer processes of this window
             http_upload_cancel_processes(window);
+            http_download_cancel_processes(window);
 
             switch (window->type) {
             case WIN_CHAT:
@@ -572,6 +591,9 @@ wins_close_by_num(int i)
         g_hash_table_remove(windows, GINT_TO_POINTER(i));
         _wins_htable_update();
         status_bar_inactive(i);
+#ifdef HAVE_TRAY
+        tray_update();
+#endif
     }
 }
 

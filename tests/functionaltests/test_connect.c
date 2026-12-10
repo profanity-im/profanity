@@ -51,7 +51,9 @@ connect_jid_requests_bookmarks(void** state)
 void
 connect_bad_password(void** state)
 {
-    prof_input("/connect stabber@localhost server 127.0.0.1 port 5230 tls allow");
+    gchar* cmd = g_strdup_printf("/connect stabber@localhost server 127.0.0.1 port %d tls allow", current_port);
+    prof_input(cmd);
+    g_free(cmd);
     prof_input("badpassword");
 
     assert_true(prof_output_exact("Login failed."));

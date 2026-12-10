@@ -10,7 +10,22 @@
 #ifndef TOOLS_HTTP_COMMON_H
 #define TOOLS_HTTP_COMMON_H
 
-#include "ui/window.h"
+#include <curl/curl.h>
+#include <glib.h>
+
+#include "ui/win_types.h"
+#include "config/theme.h"
+
+typedef struct http_tls_config_t
+{
+    gchar* cert_path;
+    gchar* cafile;
+    gboolean insecure;
+} HTTPTlsConfig;
+
+void http_tls_config_init(HTTPTlsConfig* config);
+void http_tls_config_apply(const HTTPTlsConfig* config, CURL* curl);
+void http_tls_config_clear(HTTPTlsConfig* config);
 
 void http_print_transfer(ProfWin* window, gchar* id, theme_item_t theme_item, const gchar* fmt, ...);
 void http_print_transfer_update(ProfWin* window, gchar* id, theme_item_t theme_item, int flags, const gchar* fmt, ...);

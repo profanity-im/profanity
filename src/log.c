@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <glib-unix.h>
 
 #include "glib.h"
 #include "glib/gstdio.h"
@@ -271,8 +272,8 @@ log_string_from_level(log_level_t level)
     }
 }
 
-void
-log_stderr_handler(void)
+static void
+_log_stderr_handler(void)
 {
     GString* const s = stderr_msg;
     char* const buf = stderr_buf;
@@ -316,14 +317,28 @@ log_stderr_nonblock_set(int fd)
     return rc;
 }
 
+static guint stderr_watch_id = 0;
+
+static gboolean
+_log_stderr_cb(gint fd, GIOCondition condition, gpointer user_data)
+{
+    _log_stderr_handler();
+    return G_SOURCE_CONTINUE;
+}
+
 static void
 _log_stderr_close(void)
 {
     if (!stderr_inited)
         return;
 
+    if (stderr_watch_id != 0) {
+        g_source_remove(stderr_watch_id);
+        stderr_watch_id = 0;
+    }
+
     /* handle remaining logs before close */
-    log_stderr_handler();
+    _log_stderr_handler();
     stderr_inited = 0;
     free(stderr_buf);
     g_string_free(stderr_msg, TRUE);
@@ -360,6 +375,8 @@ log_stderr_init(log_level_t level)
 
     stderr_level = level;
     stderr_inited = 1;
+
+    stderr_watch_id = g_unix_fd_add(stderr_pipe[0], G_IO_IN, _log_stderr_cb, NULL);
 
     prof_add_shutdown_routine(_log_stderr_close);
     return;

@@ -84,7 +84,6 @@
 #ifdef HAVE_OMEMO
 #include "omemo/omemo.h"
 #include "xmpp/omemo.h"
-#include "tools/aesgcm_download.h"
 #endif
 
 #ifdef HAVE_TRAY
@@ -291,6 +290,101 @@ cmd_tls_cert(ProfWin* window, const gchar* const command, gchar** args)
     }
 }
 
+typedef struct
+{
+    ProfAccount* account;
+    GHashTable* options;
+} ConnectAccountPromptContext;
+
+static void
+_connect_account_prompt_free(gpointer data)
+{
+    ConnectAccountPromptContext* ctx = data;
+    if (ctx) {
+        if (ctx->account) {
+            account_free(ctx->account);
+        }
+        if (ctx->options) {
+            options_destroy(ctx->options);
+        }
+        g_slice_free(ConnectAccountPromptContext, ctx);
+    }
+}
+
+static void
+_cmd_connect_account_password_cb(const gchar* password, gpointer user_data)
+{
+    ConnectAccountPromptContext* ctx = user_data;
+    if (!ctx || !ctx->account) {
+        return;
+    }
+
+    if (!password || *password == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    ctx->account->password = g_strdup(password);
+    jabber_conn_status_t conn_status = cl_ev_connect_account(ctx->account);
+    prof_wipe_string(ctx->account->password);
+    g_clear_pointer(&ctx->account->password, g_free);
+
+    gchar* jid = account_create_connect_jid(ctx->account);
+    if (conn_status == JABBER_DISCONNECTED) {
+        cons_show_error("Connection attempt for %s failed.", jid);
+        log_info("Connection attempt for %s failed", jid);
+    }
+    g_free(jid);
+}
+
+typedef struct
+{
+    gchar* jid;
+    gchar* altdomain;
+    gint port;
+    gchar* tls_policy;
+    gchar* auth_policy;
+    GHashTable* options;
+} ConnectJidPromptContext;
+
+static void
+_connect_jid_prompt_free(gpointer data)
+{
+    ConnectJidPromptContext* ctx = data;
+    if (ctx) {
+        g_free(ctx->jid);
+        g_free(ctx->altdomain);
+        g_free(ctx->tls_policy);
+        g_free(ctx->auth_policy);
+        if (ctx->options) {
+            options_destroy(ctx->options);
+        }
+        g_slice_free(ConnectJidPromptContext, ctx);
+    }
+}
+
+static void
+_cmd_connect_jid_password_cb(const gchar* password, gpointer user_data)
+{
+    ConnectJidPromptContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (!password || *password == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    jabber_conn_status_t conn_status = cl_ev_connect_jid(
+        ctx->jid, password, ctx->altdomain, ctx->port, ctx->tls_policy, ctx->auth_policy);
+
+    if (conn_status == JABBER_DISCONNECTED) {
+        cons_show_error("Connection attempt for %s failed.", ctx->jid);
+        log_info("Connection attempt for %s failed", ctx->jid);
+    }
+}
+
 gboolean
 cmd_connect(ProfWin* window, const gchar* const command, gchar** args)
 {
@@ -393,9 +487,11 @@ cmd_connect(ProfWin* window, const gchar* const command, gchar** args)
 
             // no account password setting, prompt
         } else {
-            account->password = ui_ask_password(FALSE);
-            conn_status = cl_ev_connect_account(account);
-            g_clear_pointer(&account->password, free);
+            ConnectAccountPromptContext* ctx = g_slice_new0(ConnectAccountPromptContext);
+            ctx->account = account;
+            ctx->options = options;
+            ui_ask_password_async(FALSE, _cmd_connect_account_password_cb, ctx, _connect_account_prompt_free);
+            return TRUE;
         }
 
         jid = account_create_connect_jid(account);
@@ -403,9 +499,16 @@ cmd_connect(ProfWin* window, const gchar* const command, gchar** args)
 
         // connect with JID
     } else {
-        jid = g_utf8_strdown(user_orig, -1);
-        auto_char char* passwd = ui_ask_password(FALSE);
-        conn_status = cl_ev_connect_jid(jid, passwd, altdomain, port, tls_policy, auth_policy);
+        gchar* connect_jid = g_utf8_strdown(user_orig, -1);
+        ConnectJidPromptContext* ctx = g_slice_new0(ConnectJidPromptContext);
+        ctx->jid = connect_jid;
+        ctx->altdomain = g_strdup(altdomain);
+        ctx->port = port;
+        ctx->tls_policy = g_strdup(tls_policy);
+        ctx->auth_policy = g_strdup(auth_policy);
+        ctx->options = options;
+        ui_ask_password_async(FALSE, _cmd_connect_jid_password_cb, ctx, _connect_jid_prompt_free);
+        return TRUE;
     }
 
     if (conn_status == JABBER_DISCONNECTED) {
@@ -1193,8 +1296,7 @@ gboolean
 cmd_quit(ProfWin* window, const gchar* const command, gchar** args)
 {
     log_info("Profanity is shutting down…");
-    if (prof_set_quit())
-        exit(0);
+    prof_set_quit();
     return FALSE;
 }
 
@@ -4851,7 +4953,6 @@ cmd_disco(ProfWin* window, const gchar* const command, gchar** args)
     return TRUE;
 }
 
-// TODO: Move this into its own tools such as HTTPUpload or AESGCMDownload.
 #ifdef HAVE_OMEMO
 static char*
 _add_omemo_stream(int* fd, FILE** fh, char** err)
@@ -4966,6 +5067,30 @@ cmd_sendfile(ProfWin* window, const gchar* const command, gchar** args)
         cons_show_error("Unable to open file descriptor for '%s'.", filename);
         g_clear_fd(&fd, NULL);
         goto out;
+    }
+
+    if (omemo_enabled) {
+#ifdef HAVE_OMEMO
+        if (!omemo_can_encrypt(window)) {
+            omemo_show_encryption_warnings(window);
+            cons_show_error("Uploading '%s' failed: Cannot encrypt for recipient.", filename);
+            fclose(fh);
+            goto out;
+        }
+#endif
+    }
+
+    if (ox_enabled && ox_encryptfile) {
+#ifdef HAVE_LIBGPGME
+        if (window->type == WIN_CHAT) {
+            ProfChatWin* chatwin = (ProfChatWin*)window;
+            if (!ox_is_public_key_available(chatwin->barejid)) {
+                cons_show_error("Uploading '%s' failed: No public key found for recipient.", filename);
+                fclose(fh);
+                goto out;
+            }
+        }
+#endif
     }
 
     if (omemo_enabled || (ox_enabled && ox_encryptfile)) {
@@ -5847,52 +5972,6 @@ cmd_notify(ProfWin* window, const gchar* const command, gchar** args)
     } else {
         cons_bad_cmd_usage(command);
     }
-
-    return TRUE;
-}
-
-gboolean
-cmd_inpblock(ProfWin* window, const gchar* const command, gchar** args)
-{
-    char* subcmd = args[0];
-    char* value = args[1];
-
-    if (g_strcmp0(subcmd, "timeout") == 0) {
-        if (value == NULL) {
-            cons_bad_cmd_usage(command);
-            return TRUE;
-        }
-
-        int intval = 0;
-        auto_char char* err_msg = NULL;
-        gboolean res = strtoi_range(value, &intval, 1, 1000, &err_msg);
-        if (res) {
-            cons_show("Input blocking set to %d milliseconds.", intval);
-            prefs_set_inpblock(intval);
-            inp_nonblocking(FALSE);
-        } else {
-            cons_show(err_msg);
-        }
-
-        return TRUE;
-    }
-
-    if (g_strcmp0(subcmd, "dynamic") == 0) {
-        if (value == NULL) {
-            cons_bad_cmd_usage(command);
-            return TRUE;
-        }
-
-        if (g_strcmp0(value, "on") != 0 && g_strcmp0(value, "off") != 0) {
-            cons_show("Dynamic must be one of 'on' or 'off'");
-            return TRUE;
-        }
-
-        _cmd_set_boolean_preference(value, "Dynamic input blocking", PREF_INPBLOCK_DYNAMIC);
-        return TRUE;
-    }
-
-    cons_bad_cmd_usage(command);
 
     return TRUE;
 }
@@ -9459,29 +9538,6 @@ _prepare_filename(ProfWin* window, gchar* url, gchar* path)
     return unique_filename_from_url(url, expanded_path);
 }
 
-#ifdef HAVE_OMEMO
-static void
-_url_aesgcm_method(ProfWin* window, const char* cmd_template, gchar* url, gchar* path)
-{
-    auto_gchar gchar* filename = _prepare_filename(window, url, path);
-    if (!filename)
-        return;
-    AESGCMDownload* download = g_new0(AESGCMDownload, 1);
-    download->id = get_random_string(4);
-    download->url = g_strdup(url);
-    download->filename = g_strdup(filename);
-    if (cmd_template != NULL) {
-        download->cmd_template = g_strdup(cmd_template);
-    } else {
-        download->cmd_template = NULL;
-    }
-    download->window = window;
-
-    pthread_create(&(download->worker), NULL, &aesgcm_file_get, download);
-    aesgcm_download_add_download(download);
-}
-#endif
-
 static gboolean
 _download_install_plugin(ProfWin* window, gchar* url, gchar* path)
 {
@@ -9496,8 +9552,7 @@ _download_install_plugin(ProfWin* window, gchar* url, gchar* path)
     download->window = window;
     download->silent = TRUE;
 
-    pthread_create(&(download->worker), NULL, &plugin_download_install, download);
-    plugin_download_add_download(download);
+    plugin_download_start(download);
     return TRUE;
 }
 
@@ -9515,17 +9570,17 @@ _url_http_method(ProfWin* window, const char* cmd_template, gchar* url, gchar* p
     download->window = window;
     download->silent = FALSE;
 
-    pthread_create(&(download->worker), NULL, &http_file_get, download);
-    http_download_add_download(download);
+    http_download_start(download);
 }
 
 static void
 _url_external_method(const char* cmd_template, const char* url, gchar* filename)
 {
     auto_gcharv gchar** argv = format_call_external_argv(cmd_template, url, filename);
+    auto_gerror GError* error = NULL;
 
-    if (!call_external(argv)) {
-        cons_show_error("Unable to call external executable for url: check the logs for more information.");
+    if (!call_external(argv, &error)) {
+        cons_show_error("Unable to execute '%s': %s", cmd_template, PROF_GERROR_MESSAGE(error));
     } else {
         cons_show("URL '%s' has been called with '%s'.", url, cmd_template);
     }
@@ -9560,15 +9615,11 @@ cmd_url_open(ProfWin* window, const gchar* const command, gchar** args)
         return TRUE;
     }
 
-#ifdef HAVE_OMEMO
     // OMEMO URLs (aesgcm://) must be saved and decrypted before being opened.
     if (g_strcmp0(scheme, "aesgcm") == 0) {
-        // Download, decrypt and open the cleartext version of the AESGCM
-        // encrypted file.
-        _url_aesgcm_method(window, cmd_template, url, NULL);
+        _url_http_method(window, cmd_template, url, NULL);
         return TRUE;
     }
-#endif
 
     _url_external_method(cmd_template, url, NULL);
     return TRUE;
@@ -9600,12 +9651,10 @@ cmd_url_save(ProfWin* window, const gchar* const command, gchar** args)
     }
 
     auto_gchar gchar* cmd_template = prefs_get_string(PREF_URL_SAVE_CMD);
-    if (cmd_template == NULL && (g_strcmp0(scheme, "http") == 0 || g_strcmp0(scheme, "https") == 0)) {
+    if (g_strcmp0(scheme, "aesgcm") == 0) {
         _url_http_method(window, cmd_template, url, path);
-#ifdef HAVE_OMEMO
-    } else if (g_strcmp0(scheme, "aesgcm") == 0) {
-        _url_aesgcm_method(window, cmd_template, url, path);
-#endif
+    } else if (cmd_template == NULL && (g_strcmp0(scheme, "http") == 0 || g_strcmp0(scheme, "https") == 0)) {
+        _url_http_method(window, cmd_template, url, path);
     } else if (cmd_template != NULL) {
         auto_gchar gchar* filename = _prepare_filename(window, url, NULL);
         if (!filename)
@@ -9675,6 +9724,54 @@ cmd_executable_vcard_photo(ProfWin* window, const gchar* const command, gchar** 
     return _cmd_executable_template(PREF_VCARD_PHOTO_CMD, command, args);
 }
 
+typedef struct
+{
+    gchar* new_password;
+} ChangePasswordContext;
+
+static void
+_change_password_context_free(gpointer data)
+{
+    ChangePasswordContext* ctx = data;
+    if (ctx) {
+        prof_wipe_string(ctx->new_password);
+        g_free(ctx->new_password);
+        g_slice_free(ChangePasswordContext, ctx);
+    }
+}
+
+static void
+_cmd_change_password_confirm_cb(const gchar* confirm_passwd, gpointer user_data)
+{
+    ChangePasswordContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (g_strcmp0(ctx->new_password, confirm_passwd) == 0) {
+        iq_register_change_password(connection_get_user(), ctx->new_password);
+    } else {
+        cons_show("Aborted! The new password and the confirmed password do not match.");
+    }
+}
+
+static void
+_cmd_change_password_enter_cb(const gchar* passwd, gpointer user_data)
+{
+    ChangePasswordContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (!passwd || *passwd == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    ctx->new_password = g_strdup(passwd);
+    ui_ask_password_async(TRUE, _cmd_change_password_confirm_cb, ctx, _change_password_context_free);
+}
+
 gboolean
 cmd_change_password(ProfWin* window, const gchar* const command, gchar** args)
 {
@@ -9685,14 +9782,8 @@ cmd_change_password(ProfWin* window, const gchar* const command, gchar** args)
         return TRUE;
     }
 
-    auto_char char* passwd = ui_ask_password(FALSE);
-    auto_char char* confirm_passwd = ui_ask_password(TRUE);
-
-    if (g_strcmp0(passwd, confirm_passwd) == 0) {
-        iq_register_change_password(connection_get_user(), passwd);
-    } else {
-        cons_show("Aborted! The new password and the confirmed password do not match.");
-    }
+    ChangePasswordContext* ctx = g_slice_new0(ChangePasswordContext);
+    ui_ask_password_async(FALSE, _cmd_change_password_enter_cb, ctx, _change_password_context_free);
 
     return TRUE;
 }
@@ -9738,6 +9829,73 @@ cmd_silence(ProfWin* window, const gchar* const command, gchar** args)
     return TRUE;
 }
 
+typedef struct
+{
+    gchar* username;
+    gchar* server;
+    gint port;
+    gchar* tls_policy;
+    gchar* new_password;
+    GHashTable* options;
+} RegisterContext;
+
+static void
+_register_context_free(gpointer data)
+{
+    RegisterContext* ctx = data;
+    if (ctx) {
+        g_free(ctx->username);
+        g_free(ctx->server);
+        g_free(ctx->tls_policy);
+        prof_wipe_string(ctx->new_password);
+        g_free(ctx->new_password);
+        if (ctx->options) {
+            options_destroy(ctx->options);
+        }
+        g_slice_free(RegisterContext, ctx);
+    }
+}
+
+static void
+_cmd_register_confirm_cb(const gchar* confirm_passwd, gpointer user_data)
+{
+    RegisterContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (g_strcmp0(ctx->new_password, confirm_passwd) == 0) {
+        log_info("Attempting to register account %s on server %s.", ctx->username, ctx->server);
+        connection_register(ctx->server, ctx->port, ctx->tls_policy, ctx->username, ctx->new_password);
+
+        if (connection_get_status() == JABBER_DISCONNECTED) {
+            cons_show_error("Connection attempt to server %s port %d failed.", ctx->server, ctx->port);
+            log_info("Connection attempt to server %s port %d failed.", ctx->server, ctx->port);
+        }
+    } else {
+        cons_show("The two passwords do not match.");
+    }
+
+    log_info("we are leaving the registration process");
+}
+
+static void
+_cmd_register_enter_cb(const gchar* passwd, gpointer user_data)
+{
+    RegisterContext* ctx = user_data;
+    if (!ctx) {
+        return;
+    }
+
+    if (!passwd || *passwd == '\0') {
+        cons_show("Password cannot be empty.");
+        return;
+    }
+
+    ctx->new_password = g_strdup(passwd);
+    ui_ask_password_async(TRUE, _cmd_register_confirm_cb, ctx, _register_context_free);
+}
+
 gboolean
 cmd_register(ProfWin* window, const gchar* const command, gchar** args)
 {
@@ -9780,28 +9938,14 @@ cmd_register(ProfWin* window, const gchar* const command, gchar** args)
         }
     }
 
-    char* username = args[0];
-    char* server = args[1];
+    RegisterContext* ctx = g_slice_new0(RegisterContext);
+    ctx->username = g_strdup(args[0]);
+    ctx->server = g_strdup(args[1]);
+    ctx->port = port;
+    ctx->tls_policy = g_strdup(tls_policy);
+    ctx->options = options;
 
-    auto_char char* passwd = ui_ask_password(FALSE);
-    auto_char char* confirm_passwd = ui_ask_password(TRUE);
-
-    if (g_strcmp0(passwd, confirm_passwd) == 0) {
-        log_info("Attempting to register account %s on server %s.", username, server);
-        connection_register(server, port, tls_policy, username, passwd);
-    } else {
-        cons_show("The two passwords do not match.");
-    }
-
-    if (connection_get_status() == JABBER_DISCONNECTED) {
-        cons_show_error("Connection attempt to server %s port %d failed.", server, port);
-        log_info("Connection attempt to server %s port %d failed.", server, port);
-        return TRUE;
-    }
-
-    options_destroy(options);
-
-    log_info("we are leaving the registration process");
+    ui_ask_password_async(FALSE, _cmd_register_enter_cb, ctx, _register_context_free);
     return TRUE;
 }
 

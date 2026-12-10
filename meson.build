@@ -474,7 +474,6 @@ if build_omemo
     'src/omemo/store.c',
     'src/omemo/omemo_db.c',
     'src/xmpp/omemo.c',
-    'src/tools/aesgcm_download.c',
   )
 endif
 
@@ -580,6 +579,7 @@ if get_option('tests')
       'src/command/cmd_ac.c',
       'src/tools/parser.c',
       'src/tools/autocomplete.c',
+      'src/tools/http_common.c',
       'src/tools/editor.c',
       'src/tools/spellcheck.c',
       'src/tools/bookmark_ignore.c',
@@ -613,7 +613,6 @@ if get_option('tests')
       'tests/unittests/config/stub_cafile.c',
       'tests/unittests/tools/stub_http_upload.c',
       'tests/unittests/tools/stub_http_download.c',
-      'tests/unittests/tools/stub_aesgcm_download.c',
       'tests/unittests/tools/stub_plugin_download.c',
       'tests/unittests/helpers.c',
       'tests/unittests/xmpp/test_form.c',
@@ -622,6 +621,7 @@ if get_option('tests')
       'tests/unittests/xmpp/test_jid.c',
       'tests/unittests/tools/test_parser.c',
       'tests/unittests/tools/test_dbus.c',
+      'tests/unittests/tools/test_http_common.c',
       'tests/unittests/xmpp/test_roster_list.c',
       'tests/unittests/xmpp/test_capabilities.c',
       'tests/unittests/database/test_db.c',

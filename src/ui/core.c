@@ -49,6 +49,7 @@
 #endif
 
 static gboolean perform_resize = FALSE;
+static guint update_idle_id = 0;
 static GTimer* ui_idle_time;
 static WINDOW* main_scr;
 
@@ -57,13 +58,17 @@ static void _ui_draw_term_title(void);
 static void
 _ui_close(void)
 {
+    if (update_idle_id != 0) {
+        g_source_remove(update_idle_id);
+        update_idle_id = 0;
+    }
     g_timer_destroy(ui_idle_time);
     notifier_uninit();
     cons_clear_alerts();
-    wins_destroy();
     inp_close();
     status_bar_close();
     free_title_bar();
+    wins_destroy();
     endwin();
     delwin(main_scr);
     main_scr = NULL;
@@ -98,17 +103,43 @@ void
 ui_sigwinch_handler(int sig)
 {
     perform_resize = TRUE;
+    ui_queue_update();
+}
+
+static gboolean
+_ui_update_idle_cb(gpointer user_data)
+{
+    update_idle_id = 0;
+    ui_update();
+    return G_SOURCE_REMOVE;
+}
+
+void
+ui_queue_update(void)
+{
+    if (update_idle_id == 0) {
+        update_idle_id = g_idle_add_full(G_PRIORITY_HIGH, _ui_update_idle_cb, NULL, NULL);
+    }
 }
 
 void
 ui_update(void)
 {
+    if (update_idle_id != 0) {
+        g_source_remove(update_idle_id);
+        update_idle_id = 0;
+    }
+
     // UI is suspended
     if (isendwin()) {
         return;
     }
 
     ProfWin* current = wins_get_current();
+    if (current == NULL) {
+        return;
+    }
+
     if (current->layout->paged == 0) {
         win_move_to_end(current);
     }
@@ -676,6 +707,7 @@ ui_focus_win(ProfWin* window)
 
     const gchar* identifier = win_get_tab_identifier(window);
     status_bar_active(i, window->type, identifier);
+    ui_update();
 }
 
 void
@@ -695,6 +727,7 @@ ui_close_win(int index)
     title_bar_console();
     status_bar_current(1);
     status_bar_active(1, WIN_CONSOLE, "console");
+    ui_update();
 }
 
 void
@@ -967,15 +1000,11 @@ ui_win_unread(int index)
     }
 }
 
-char*
-ui_ask_password(gboolean confirm)
+void
+ui_ask_password_async(gboolean confirm, ProfPromptCb callback, gpointer user_data, GDestroyNotify destroy_notify)
 {
-    if (!confirm) {
-        status_bar_set_prompt("Enter password:");
-    } else {
-        status_bar_set_prompt("Confirm password:");
-    }
-    return inp_get_password();
+    const gchar* prompt = !confirm ? "Enter password:" : "Confirm password:";
+    inp_set_prompt(prompt, TRUE, callback, user_data, destroy_notify);
 }
 
 char*

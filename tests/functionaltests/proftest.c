@@ -32,7 +32,7 @@ int prof_pid = 0;
 char* config_orig;
 char* data_orig;
 
-int current_port = 5230;
+int current_port = 0;
 
 int fd = 0;
 
@@ -288,17 +288,9 @@ init_prof_test(void** state)
 
     usleep(1000 * 2000); // 2s delay between tests to let OS recover
 
-    int res = -1;
     int port = 0;
-    for (int i = 0; i < 5; i++) {
-        port = current_port + (i * 10);
-        res = stbbr_start(STBBR_LOGDEBUG, &port, 0);
-        if (res == 0 && port > 0) {
-            break;
-        }
-    }
-
-    if (res != 0 || port == 0) {
+    int res = stbbr_start(STBBR_LOGDEBUG, &port, 0);
+    if (res != 0 || port <= 0) {
         assert_true(FALSE);
         return -1;
     }
@@ -317,10 +309,6 @@ init_prof_test(void** state)
     assert_true(prof_output_regex("Profanity"));
 
     // set UI options to make expect assertions faster and more reliable
-    prof_input("/inpblock timeout 5");
-    prof_output_regex("Input blocking set to 5 milliseconds");
-    prof_input("/inpblock dynamic off");
-    prof_output_regex("Dynamic input blocking disabled");
     prof_input("/notify chat off");
     prof_output_regex("Chat notifications disabled");
     prof_input("/notify room off");
@@ -389,6 +377,10 @@ close_prof_test(void** state)
     }
 
     stbbr_stop();
+    if (fd > 0) {
+        close(fd);
+        fd = -1;
+    }
     usleep(1000 * 500); // 500ms delay after stop
     return 0;
 }

@@ -33,6 +33,7 @@
 #include "xmpp/test_jid.h"
 #include "tools/test_parser.h"
 #include "tools/test_dbus.h"
+#include "tools/test_http_common.h"
 #include "xmpp/test_roster_list.h"
 #include "xmpp/test_capabilities.h"
 #ifdef HAVE_OMEMO
@@ -291,6 +292,7 @@ main(int argc, char* argv[])
         cmocka_unit_test(omemo_db_test__trust_and_verified),
         cmocka_unit_test(omemo_db_test__devices),
         cmocka_unit_test(omemo_db_test__legacy_migration),
+        cmocka_unit_test(omemo_db_test__migrate_v1_to_v2),
         cmocka_unit_test(omemo_db_test__account_switch),
 #endif
 
@@ -790,12 +792,19 @@ main(int argc, char* argv[])
         cmocka_unit_test(dbus_is_available__returns_boolean),
         cmocka_unit_test(dbus_get_session_bus__idempotent),
 
+        cmocka_unit_test(http_tls_config_init__null_safe),
+        cmocka_unit_test_setup_teardown(http_tls_config_init__populates_fields, load_preferences, close_preferences),
+        cmocka_unit_test(http_tls_config_apply__null_safe),
+        cmocka_unit_test(http_tls_config_apply__applies_options),
+        cmocka_unit_test(http_tls_config_clear__resets_and_frees),
+
         cmocka_unit_test(wins_get_url__returns__null_when_buffer_empty),
         cmocka_unit_test(wins_get_url__returns__urls_from_newest_to_oldest),
         cmocka_unit_test(wins_get_url__returns__deduplicated_urls_favoring_newest),
         cmocka_unit_test(wins_get_url__returns__match_by_prefix),
         cmocka_unit_test(wins_get_url__returns__urls_in_console_window),
         cmocka_unit_test(wins_reset_url_ac__updates__clears_cached_urls),
+        cmocka_unit_test(wins_is_valid__validates_window_lifecycle),
     };
     return cmocka_run_group_tests(all_tests, NULL, NULL);
 }

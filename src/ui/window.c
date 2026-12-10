@@ -1548,8 +1548,6 @@ win_println_incoming_muc_msg(ProfWin* window, const gchar* show_char, int flags,
     if (!prefs_get_boolean(PREF_CORRECTION_ALLOW) || !_win_correct(window, message->plain, message->id, message->replace_id, message->from_jid->fulljid)) {
         _win_printf(window, show_char, 0, message->timestamp, flags | NO_ME, THEME_TEXT_THEM, message->from_jid->resourcepart, message->from_jid->fulljid, message->id, "%s", message->plain);
     }
-
-    inp_nonblocking(TRUE);
 }
 
 void
@@ -1561,7 +1559,6 @@ win_print_outgoing_muc_msg(ProfWin* window, const gchar* show_char, const gchar*
         _win_printf(window, show_char, 0, timestamp, 0, THEME_TEXT_ME, me, me, id, "%s", message);
     }
 
-    inp_nonblocking(TRUE);
     g_date_time_unref(timestamp);
 }
 
@@ -1576,7 +1573,6 @@ win_print_outgoing(ProfWin* window, const gchar* show_char, const gchar* const i
         _win_printf(window, show_char, 0, timestamp, 0, THEME_TEXT_ME, outgoing_str, myjid, id, "%s", message);
     }
 
-    inp_nonblocking(TRUE);
     g_date_time_unref(timestamp);
 }
 
@@ -1594,7 +1590,6 @@ win_print_history(ProfWin* window, const ProfMessage* const message)
     _win_print_internal(window, ch, 0, message->timestamp, flags, THEME_TEXT_HISTORY, display_name, message->plain, NULL);
     buffer_append(window->layout->buffer, ch, 0, message->timestamp, flags, THEME_TEXT_HISTORY, display_name, message->from_jid->barejid, message->plain, NULL, message->id, y_start_pos, getcury(window->layout->win));
 
-    inp_nonblocking(TRUE);
     g_date_time_unref(message->timestamp);
 }
 
@@ -1613,7 +1608,6 @@ win_print_old_history(ProfWin* window, const ProfMessage* const message)
     _win_print_internal(window, ch, 0, message->timestamp, flags, THEME_TEXT_HISTORY, display_name, message->plain, NULL);
     buffer_prepend(window->layout->buffer, ch, 0, message->timestamp, flags, THEME_TEXT_HISTORY, display_name, message->from_jid->barejid, message->plain, NULL, message->id, y_start_pos, getcury(window->layout->win));
 
-    inp_nonblocking(TRUE);
     g_date_time_unref(message->timestamp);
 }
 
@@ -1632,7 +1626,6 @@ win_println_va_internal_with_timestamp(ProfWin* window, theme_item_t theme_item,
     _win_print_internal(window, show_char, pad, timestamp, flags, theme_item, "", msg, NULL);
     buffer_append(window->layout->buffer, show_char, pad, timestamp, flags, theme_item, "", NULL, msg, NULL, NULL, y_start_pos, getcury(window->layout->win));
 
-    inp_nonblocking(TRUE);
     if (created_timestamp) {
         g_date_time_unref(timestamp);
     }
@@ -1730,8 +1723,6 @@ win_print_outgoing_with_receipt(ProfWin* window, const gchar* show_char, const g
         buffer_append(window->layout->buffer, show_char, 0, time, 0, THEME_TEXT_ME, from, myjid, message, receipt, id, y_start_pos, getcury(window->layout->win));
     }
 
-    // TODO: cross-reference.. this should be replaced by a real event-based system
-    inp_nonblocking(TRUE);
     g_date_time_unref(time);
 }
 
@@ -1817,7 +1808,6 @@ _win_printf(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* 
     _win_print_internal(window, show_char, pad_indent, timestamp, flags, theme_item, display_from, msg, NULL);
     buffer_append(window->layout->buffer, show_char, pad_indent, timestamp, flags, theme_item, display_from, from_jid, msg, NULL, message_id, y_start_pos, getcury(window->layout->win));
 
-    inp_nonblocking(TRUE);
     g_date_time_unref(timestamp);
 
     va_end(arg);
@@ -1954,6 +1944,8 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
             wattroff(window->layout->win, theme_attrs(theme_item));
         }
     }
+
+    ui_queue_update();
 }
 
 static void
@@ -2126,6 +2118,7 @@ win_redraw(ProfWin* window)
     }
 
     _in_redraw = FALSE;
+    ui_queue_update();
 }
 
 void

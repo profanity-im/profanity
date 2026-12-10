@@ -15,6 +15,7 @@
 
 #include "ui/window.h"
 #include "ui/ui.h"
+#include "ui/inputwin.h"
 #ifdef HAVE_LIBOTR
 #include "otr/otr.h"
 #endif
@@ -144,6 +145,11 @@ ui_sigwinch_handler(int sig)
 {
 }
 
+void
+ui_queue_update(void)
+{
+}
+
 unsigned long
 ui_get_idle_time(void)
 {
@@ -232,16 +238,32 @@ win_toggle_attention(ProfWin* window)
 {
     return FALSE;
 }
-char*
-ui_ask_password(gboolean confirm)
+void
+ui_ask_password_async(gboolean confirm, ProfPromptCb callback, gpointer user_data, GDestroyNotify destroy_notify)
 {
-    return mock_ptr_type(char*);
+    char* pwd = mock_ptr_type(char*);
+    callback(pwd, user_data);
+    free(pwd);
+    if (destroy_notify) {
+        destroy_notify(user_data);
+    }
 }
 
 char*
 ui_get_line(void)
 {
     return NULL;
+}
+
+gboolean
+inp_is_modal(void)
+{
+    return FALSE;
+}
+
+void
+inp_quit_modal(void)
+{
 }
 
 void
@@ -494,6 +516,8 @@ mucwin_unset_message_char(ProfMucWin* mucwin)
 }
 
 void win_update_entry_message(ProfWin* window, const gchar* const id, const gchar* const message) {};
+void win_update_entry(ProfWin* window, const gchar* const id, const gchar* const message, theme_item_t theme_item, int flags) {};
+void win_print_status_with_id(ProfWin* window, const gchar* const message, const gchar* const id, theme_item_t theme_item, int flags) {};
 void win_mark_received(ProfWin* window, const char* const id) {};
 void win_print_loading_history(ProfWin* window) {};
 void win_remove_loading_history(ProfWin* window) {};
@@ -675,17 +699,6 @@ ui_handle_login_account_success(ProfAccount* account, int secured)
 void
 ui_update_presence(const resource_presence_t resource_presence,
                    const char* const message, const char* const show)
-{
-}
-
-char*
-inp_readline(void)
-{
-    return NULL;
-}
-
-void
-inp_nonblocking(gboolean reset)
 {
 }
 
@@ -1102,10 +1115,6 @@ cons_autoconnect_setting(void)
 }
 void
 cons_rooms_cache_setting(void)
-{
-}
-void
-cons_inpblock_setting(void)
 {
 }
 void

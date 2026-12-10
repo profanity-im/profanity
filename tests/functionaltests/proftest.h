@@ -20,6 +20,7 @@ enum prof_expect_type {
 
 extern int prof_expect_timeout;
 extern int prof_pid;
+extern int current_port;
 
 int init_prof_test(void** state);
 int close_prof_test(void** state);

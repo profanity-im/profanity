@@ -10,14 +10,10 @@
 #ifndef TOOLS_HTTP_UPLOAD_H
 #define TOOLS_HTTP_UPLOAD_H
 
-#ifdef PLATFORM_CYGWIN
-#define SOCKET int
-#endif
-
-#include <sys/select.h>
 #include <curl/curl.h>
 
 #include "ui/win_types.h"
+#include "tools/http_common.h"
 
 typedef struct http_upload_t
 {
@@ -31,21 +27,23 @@ typedef struct http_upload_t
     gchar* alt_scheme;
     gchar* alt_fragment;
     ProfWin* window;
-    pthread_t worker;
     int cancel;
+    int last_perc;
     // Additional headers
     // (NULL if they shouldn't be send in the PUT)
     gchar* authorization;
     gchar* cookie;
     gchar* expires;
+    HTTPTlsConfig tls_config;
 } HTTPUpload;
 
-void* http_file_put(void* userdata);
+void http_upload_start(HTTPUpload* upload);
 
 gchar* file_mime_type(const gchar* const filename);
 off_t file_size(int filedes);
 
 void http_upload_cancel_processes(ProfWin* window);
 void http_upload_add_upload(HTTPUpload* upload);
+void http_upload_free(HTTPUpload* upload);
 
 #endif

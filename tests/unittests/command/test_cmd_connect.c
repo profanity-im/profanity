@@ -52,7 +52,7 @@ cmd_connect__tests__no_account(void** state)
     expect_string(accounts_get_account, name, "user@server.org");
     will_return(accounts_get_account, NULL);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting as user@server.org");
 
@@ -76,7 +76,7 @@ cmd_connect__shows__fail_message(void** state)
     expect_any(accounts_get_account, name);
     will_return(accounts_get_account, NULL);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting as user@server.org");
 
@@ -102,7 +102,7 @@ cmd_connect__tests__lowercases_argument_with_no_account(void** state)
     expect_string(accounts_get_account, name, "USER@server.ORG");
     will_return(accounts_get_account, NULL);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting as user@server.org");
 
@@ -149,7 +149,7 @@ cmd_connect__tests__asks_password_when_not_in_account(void** state)
     expect_any(accounts_get_account, name);
     will_return(accounts_get_account, account);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting with account jabber_org as me@jabber.org");
 
@@ -338,7 +338,7 @@ cmd_connect__tests__with_server_when_provided(void** state)
     expect_string(accounts_get_account, name, "user@server.org");
     will_return(accounts_get_account, NULL);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting as user@server.org");
 
@@ -362,7 +362,7 @@ cmd_connect__tests__with_port_when_provided(void** state)
     expect_string(accounts_get_account, name, "user@server.org");
     will_return(accounts_get_account, NULL);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting as user@server.org");
 
@@ -386,7 +386,7 @@ cmd_connect__tests__with_server_and_port_when_provided(void** state)
     expect_string(accounts_get_account, name, "user@server.org");
     will_return(accounts_get_account, NULL);
 
-    will_return(ui_ask_password, g_strdup("password"));
+    will_return(ui_ask_password_async, g_strdup("password"));
 
     expect_cons_show("Connecting as user@server.org");
 

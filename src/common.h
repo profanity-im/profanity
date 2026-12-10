@@ -166,7 +166,7 @@ GSList* get_mentions(gboolean whole_word, gboolean case_sensitive, const gchar* 
 
 gchar* get_random_string(int length);
 
-gboolean call_external(gchar** argv);
+gboolean call_external(gchar** argv, GError** error);
 gchar** format_call_external_argv(const gchar* template, const gchar* url, const gchar* filename);
 
 gchar* unique_filename_from_url(const gchar* url, const gchar* path);
