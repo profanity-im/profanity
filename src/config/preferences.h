@@ -283,6 +283,10 @@ gchar* prefs_get_trackbar_char(void);
 void prefs_set_trackbar_char(gchar* ch);
 void prefs_clear_trackbar_char(void);
 
+gchar* prefs_get_statusbar_selected_char(void);
+void prefs_set_statusbar_selected_char(gchar* ch);
+void prefs_clear_statusbar_selected_char(void);
+
 void prefs_set_tray_timer(gint value);
 gint prefs_get_tray_timer(void);
 

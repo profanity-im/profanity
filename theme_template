@@ -151,6 +151,7 @@ splash=
 statusbar.chat=
 statusbar.position=
 statusbar.room.title=
+statusbar.selected.char=
 statusbar.self=
 statusbar.show.name=
 statusbar.show.number=

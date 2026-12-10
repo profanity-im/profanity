@@ -423,13 +423,19 @@ _status_bar_draw_bracket(gboolean current, guint pos, const char* ch)
 {
     int bracket_attrs = theme_attrs(THEME_STATUS_BRACKET);
     wattron(statusbar_win, bracket_attrs);
+    const char* to_draw = ch;
+    auto_gchar gchar* selected_char = NULL;
+
     if (current) {
-        mvwprintw(statusbar_win, 0, pos, "-");
-    } else {
-        mvwprintw(statusbar_win, 0, pos, "%s", ch);
+        selected_char = prefs_get_statusbar_selected_char();
+        if (selected_char && g_strcmp0(selected_char, "none") != 0) {
+            to_draw = selected_char;
+        }
     }
+
+    mvwprintw(statusbar_win, 0, pos, "%s", to_draw);
     wattroff(statusbar_win, bracket_attrs);
-    pos++;
+    pos += utf8_display_len(to_draw);
 
     return pos;
 }

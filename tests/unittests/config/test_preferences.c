@@ -211,3 +211,40 @@ theme_trackbar_char__tests(void** state)
     auto_gchar gchar* reset_val = prefs_get_trackbar_char();
     assert_string_equal("-", reset_val);
 }
+
+void
+theme_statusbar_selected_char__tests(void** state)
+{
+    auto_gchar gchar* default_val = prefs_get_statusbar_selected_char();
+    assert_string_equal("-", default_val);
+
+    prefs_set_statusbar_selected_char("*");
+    auto_gchar gchar* val_star = prefs_get_statusbar_selected_char();
+    assert_string_equal("*", val_star);
+
+    prefs_set_statusbar_selected_char("none");
+    auto_gchar gchar* val_none = prefs_get_statusbar_selected_char();
+    assert_string_equal("none", val_none);
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testselected", NULL);
+    const gchar* content = "[ui]\n"
+                           "statusbar.selected.char=•\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testselected", TRUE));
+
+    auto_gchar gchar* custom_val = prefs_get_statusbar_selected_char();
+    assert_string_equal("•", custom_val);
+
+    remove(theme_file);
+    rmdir(themes_dir);
+
+    prefs_clear_statusbar_selected_char();
+    auto_gchar gchar* reset_selected = prefs_get_statusbar_selected_char();
+    assert_string_equal("-", reset_selected);
+}

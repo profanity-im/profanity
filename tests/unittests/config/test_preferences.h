@@ -11,5 +11,6 @@ void theme_titlebar_attention__tests(void** state);
 void theme_titlebar_typing__tests(void** state);
 void theme_titlebar_typing_text__tests(void** state);
 void theme_trackbar_char__tests(void** state);
+void theme_statusbar_selected_char__tests(void** state);
 
 #endif

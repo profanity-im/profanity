@@ -1335,6 +1335,30 @@ prefs_clear_trackbar_char(void)
     g_key_file_remove_key(prefs, PREF_GROUP_UI, "trackbar.char", NULL);
 }
 
+gchar*
+prefs_get_statusbar_selected_char(void)
+{
+    gchar* resultstr = g_key_file_get_string(prefs, PREF_GROUP_UI, "statusbar.selected.char", NULL);
+
+    return resultstr ? resultstr : g_strdup("-");
+}
+
+void
+prefs_set_statusbar_selected_char(gchar* ch)
+{
+    if (g_strcmp0(ch, "none") == 0 || g_utf8_strlen(ch, 4) == 1) {
+        g_key_file_set_string(prefs, PREF_GROUP_UI, "statusbar.selected.char", ch);
+    } else {
+        log_error("Could not set statusbar selected char: %s", ch);
+    }
+}
+
+void
+prefs_clear_statusbar_selected_char(void)
+{
+    g_key_file_remove_key(prefs, PREF_GROUP_UI, "statusbar.selected.char", NULL);
+}
+
 gboolean
 prefs_add_room_notify_trigger(const gchar* const text)
 {

@@ -465,6 +465,13 @@ _load_preferences(void)
         }
     }
 
+    if (g_key_file_has_key(theme, "ui", "statusbar.selected.char", NULL)) {
+        auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "statusbar.selected.char", NULL);
+        if (ch && (g_strcmp0(ch, "none") == 0 || g_utf8_strlen(ch, 4) == 1)) {
+            prefs_set_statusbar_selected_char(ch);
+        }
+    }
+
     // load window positions
     if (g_key_file_has_key(theme, "ui", "titlebar.position", NULL) && g_key_file_has_key(theme, "ui", "mainwin.position", NULL) && g_key_file_has_key(theme, "ui", "statusbar.position", NULL) && g_key_file_has_key(theme, "ui", "inputwin.position", NULL)) {
 
