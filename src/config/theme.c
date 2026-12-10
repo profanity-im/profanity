@@ -147,6 +147,8 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("roster.room.unread"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("roster.room.trigger"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("roster.room.mention"), g_strdup("green"));
+    g_hash_table_insert(defaults, g_strdup("roster.resource"), g_strdup("green"));
+    g_hash_table_insert(defaults, g_strdup("roster.status"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("occupants.header"), g_strdup("yellow"));
     g_hash_table_insert(defaults, g_strdup("untrusted"), g_strdup("red"));
     g_hash_table_insert(defaults, g_strdup("cmd.wins.unread"), g_strdup("default"));
@@ -919,6 +921,12 @@ theme_attrs(theme_item_t attrs)
         break;
     case THEME_ROSTER_ROOM_MENTION:
         _theme_prep_fgnd("roster.room.mention", lookup_str, &bold);
+        break;
+    case THEME_ROSTER_RESOURCE:
+        _theme_prep_fgnd("roster.resource", lookup_str, &bold);
+        break;
+    case THEME_ROSTER_STATUS:
+        _theme_prep_fgnd("roster.status", lookup_str, &bold);
         break;
     case THEME_OCCUPANTS_HEADER:
         _theme_prep_fgnd("occupants.header", lookup_str, &bold);

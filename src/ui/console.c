@@ -2521,6 +2521,8 @@ cons_theme_properties(void)
     _cons_theme_prop(console, THEME_ROSTER_ROOM_UNREAD, "roster.room.unread");
     _cons_theme_prop(console, THEME_ROSTER_ROOM_TRIGGER, "roster.room.trigger");
     _cons_theme_prop(console, THEME_ROSTER_ROOM_MENTION, "roster.room.mention");
+    _cons_theme_prop(console, THEME_ROSTER_RESOURCE, "roster.resource");
+    _cons_theme_prop(console, THEME_ROSTER_STATUS, "roster.status");
 
     _cons_theme_prop(console, THEME_OCCUPANTS_HEADER, "occupants.header");
 

@@ -248,3 +248,40 @@ theme_statusbar_selected_char__tests(void** state)
     auto_gchar gchar* reset_selected = prefs_get_statusbar_selected_char();
     assert_string_equal("-", reset_selected);
 }
+
+void
+theme_roster_resource_and_status__tests(void** state)
+{
+    theme_init("default");
+    auto_gchar gchar* def_res = theme_get_string("roster.resource");
+    assert_string_equal("green", def_res);
+    auto_gchar gchar* def_stat = theme_get_string("roster.status");
+    assert_string_equal("green", def_stat);
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testrosterres", NULL);
+    const gchar* content = "[colours]\n"
+                           "roster.resource=cyan\n"
+                           "roster.status=yellow\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testrosterres", FALSE));
+
+    auto_gchar gchar* custom_res = theme_get_string("roster.resource");
+    assert_string_equal("cyan", custom_res);
+    auto_gchar gchar* custom_stat = theme_get_string("roster.status");
+    assert_string_equal("yellow", custom_stat);
+
+    int attrs_res = theme_attrs(THEME_ROSTER_RESOURCE);
+    assert_true(attrs_res != 0);
+
+    int attrs_stat = theme_attrs(THEME_ROSTER_STATUS);
+    assert_true(attrs_stat != 0);
+
+    remove(theme_file);
+    rmdir(themes_dir);
+}
