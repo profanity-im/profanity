@@ -75,6 +75,8 @@ roster.room=green
 roster.room.unread=bold_green
 roster.room.mention=bold_cyan
 roster.room.trigger=bold_blue
+roster.resource=green
+roster.status=green
 occupants.header=bold_yellow
 receipt.sent=bold_black
 

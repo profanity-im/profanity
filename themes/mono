@@ -74,5 +74,7 @@ roster.room=white
 roster.room.unread=white
 roster.room.mention=white
 roster.room.trigger=white
+roster.resource=white
+roster.status=white
 occupants.header=white
 receipt.sent=white

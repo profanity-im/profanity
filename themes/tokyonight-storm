@@ -79,5 +79,7 @@ roster.room=skyblue2
 roster.room.unread=bold_darkolivegreen3
 roster.room.mention=lightgoldenrod3
 roster.room.trigger=lightgoldenrod3
+roster.resource=darkolivegreen3
+roster.status=darkolivegreen3
 occupants.header=lightgoldenrod3
 receipt.sent=lightcoral

@@ -78,5 +78,7 @@ roster.room=DarkOliveGreen3
 roster.room.unread=DarkOliveGreen3
 roster.room.mention=DarkOliveGreen3
 roster.room.trigger=DarkOliveGreen3
+roster.resource=DarkOliveGreen3
+roster.status=DarkOliveGreen3
 occupants.header=yellow
 receipt.sent=IndianRed

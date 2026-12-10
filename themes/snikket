@@ -78,5 +78,7 @@ roster.room=blue3
 roster.room.unread=darkblue
 roster.room.mention=deepskyblue3
 roster.room.trigger=blue1
+roster.resource=blue3
+roster.status=blue3
 occupants.header=blue1
 receipt.sent=blue3

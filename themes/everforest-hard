@@ -79,5 +79,7 @@ roster.room=darkseagreen
 roster.room.unread=bold_darkseagreen3
 roster.room.mention=tan
 roster.room.trigger=tan
+roster.resource=darkseagreen3
+roster.status=darkseagreen3
 occupants.header=tan
 receipt.sent=lightcoral
