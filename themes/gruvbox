@@ -29,6 +29,7 @@ main.help.header=yellow
 main.time=Grey66
 
 input.text=NavajoWhite1
+input.misspelled=IndianRed
 subscribed=DarkOliveGreen3
 unsubscribed=IndianRed
 otr.started.trusted=DarkOliveGreen3
