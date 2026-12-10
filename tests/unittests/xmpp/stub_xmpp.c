@@ -64,6 +64,10 @@ void
 connection_disconnect(void)
 {
 }
+void
+connection_notify_stanza_received(void)
+{
+}
 const Jid*
 connection_get_jid(void)
 {

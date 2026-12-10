@@ -155,6 +155,7 @@ static int
 _iq_handler(xmpp_conn_t* const conn, xmpp_stanza_t* const stanza, void* const userdata)
 {
     log_debug("iq stanza handler fired");
+    connection_notify_stanza_received();
     autoping_timer_extend();
 
     char* text;

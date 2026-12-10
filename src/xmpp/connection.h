@@ -17,6 +17,7 @@
 void connection_init(void);
 void connection_shutdown(void);
 void connection_check_events(void);
+void connection_notify_stanza_received(void);
 
 jabber_conn_status_t connection_connect(const gchar* const fulljid, const gchar* const passwd, const gchar* const altdomain, int port,
                                         const gchar* const tls_policy, const gchar* const auth_policy);
