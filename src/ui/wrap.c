@@ -121,13 +121,8 @@ win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pa
                         }
 
                         gchar* next = g_utf8_next_char(word_ch);
-                        gsize bytes_to_copy = next - word_ch;
-                        gchar copy[bytes_to_copy + 1];
-                        memcpy(copy, word_ch, bytes_to_copy);
-                        copy[bytes_to_copy] = '\0';
-                        waddstr(win, copy);
-
-                        word_ch = g_utf8_next_char(word_ch);
+                        waddnstr(win, word_ch, (int)(next - word_ch));
+                        word_ch = next;
                     }
 
                     // newline and print word
