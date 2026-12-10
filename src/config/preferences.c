@@ -1807,6 +1807,7 @@ _get_group(preference_t pref)
     case PREF_STATUSBAR_ROOM_TITLE:
     case PREF_STATUSBAR_TABMODE:
     case PREF_TITLEBAR_MUC_TITLE:
+    case PREF_TITLEBAR_TYPING_TEXT:
     case PREF_SLASH_GUARD:
     case PREF_COMPOSE_EDITOR:
     case PREF_OUTGOING_STAMP:
@@ -2092,6 +2093,8 @@ _get_key(preference_t pref)
         return "enc.warn";
     case PREF_TITLEBAR_MUC_TITLE:
         return "titlebar.muc.title";
+    case PREF_TITLEBAR_TYPING_TEXT:
+        return "titlebar.typing.text";
     case PREF_PGP_LOG:
         return "log";
     case PREF_PGP_SENDFILE:
@@ -2318,6 +2321,8 @@ _get_default_string(preference_t pref)
         return "default";
     case PREF_TITLEBAR_MUC_TITLE:
         return "name";
+    case PREF_TITLEBAR_TYPING_TEXT:
+        return "(typing...)";
     case PREF_OMEMO_LOG:
         return "on";
     case PREF_OMEMO_POLICY:

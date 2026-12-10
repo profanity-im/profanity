@@ -169,5 +169,6 @@ time.statusbar=
 time.xmlconsole=
 titlebar.muc.title=
 titlebar.position=
+titlebar.typing.text=
 tls.show=
 wrap=

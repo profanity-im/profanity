@@ -207,9 +207,10 @@ _title_bar_draw(void)
 
         if (typing) {
             int typing_attrs = theme_attrs(THEME_TITLE_TYPING);
+            auto_gchar gchar* typing_text = prefs_get_string(PREF_TITLEBAR_TYPING_TEXT);
             wprintw(win, " ");
             wattron(win, typing_attrs);
-            wprintw(win, "(typing...)");
+            wprintw(win, "%s", typing_text ? typing_text : "(typing...)");
             wattroff(win, typing_attrs);
         }
     } else if (current && current->type == WIN_MUC) {

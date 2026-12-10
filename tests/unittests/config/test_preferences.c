@@ -149,3 +149,28 @@ theme_titlebar_typing__tests(void** state)
     remove(theme_file);
     rmdir(themes_dir);
 }
+
+void
+theme_titlebar_typing_text__tests(void** state)
+{
+    auto_gchar gchar* default_val = prefs_get_string(PREF_TITLEBAR_TYPING_TEXT);
+    assert_string_equal("(typing...)", default_val);
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testtypingtext", NULL);
+    const gchar* content = "[ui]\n"
+                           "titlebar.typing.text=✍\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testtypingtext", TRUE));
+
+    auto_gchar gchar* custom_val = prefs_get_string(PREF_TITLEBAR_TYPING_TEXT);
+    assert_string_equal("✍", custom_val);
+
+    remove(theme_file);
+    rmdir(themes_dir);
+}

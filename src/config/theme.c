@@ -319,6 +319,7 @@ _load_preferences(void)
     _set_string_preference("statusbar.chat", PREF_STATUSBAR_CHAT);
     _set_string_preference("statusbar.room.title", PREF_STATUSBAR_ROOM_TITLE);
     _set_string_preference("titlebar.muc.title", PREF_TITLEBAR_MUC_TITLE);
+    _set_string_preference("titlebar.typing.text", PREF_TITLEBAR_TYPING_TEXT);
 
     // load ints from theme and set them to prefs
     // with custom set functions
