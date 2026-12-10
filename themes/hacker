@@ -72,6 +72,5 @@ roster.xa.unread=green
 roster.dnd.unread=green
 roster.offline.unread=green
 roster.room=green
-roster.room=bold_green
 occupants.header=bold_green
 receipt.sent=bold_black
