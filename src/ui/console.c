@@ -2512,8 +2512,10 @@ cons_theme_properties(void)
 
     _cons_theme_prop(console, THEME_ME, "me");
     _cons_theme_prop(console, THEME_TEXT_ME, "main.text.me");
+    _cons_theme_prop(console, THEME_TEXT_ME_QUOTE, "main.text.me.quote");
     _cons_theme_prop(console, THEME_THEM, "them");
     _cons_theme_prop(console, THEME_TEXT_THEM, "main.text.them");
+    _cons_theme_prop(console, THEME_TEXT_THEM_QUOTE, "main.text.them.quote");
     _cons_theme_prop(console, THEME_TEXT_HISTORY, "main.text.history");
 
     _cons_theme_prop(console, THEME_CHAT, "chat");
