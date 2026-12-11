@@ -741,6 +741,31 @@ prefs_set_indent_width(gint value)
 }
 
 gint
+prefs_get_wrap_width(void)
+{
+    if (!g_key_file_has_key(prefs, PREF_GROUP_UI, "wrap.width", NULL)) {
+        return 0;
+    }
+
+    gint result = g_key_file_get_integer(prefs, PREF_GROUP_UI, "wrap.width", NULL);
+    if (result < 0) {
+        return 0;
+    }
+
+    return result;
+}
+
+void
+prefs_set_wrap_width(gint value)
+{
+    if (value <= 0) {
+        g_key_file_remove_key(prefs, PREF_GROUP_UI, "wrap.width", NULL);
+    } else {
+        g_key_file_set_integer(prefs, PREF_GROUP_UI, "wrap.width", value);
+    }
+}
+
+gint
 prefs_get_reconnect(void)
 {
     if (!g_key_file_has_key(prefs, PREF_GROUP_CONNECTION, "reconnect", NULL)) {

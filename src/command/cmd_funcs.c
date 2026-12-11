@@ -5447,6 +5447,32 @@ cmd_presence(ProfWin* window, const gchar* const command, gchar** args)
 gboolean
 cmd_wrap(ProfWin* window, const gchar* const command, gchar** args)
 {
+    if (g_strcmp0(args[0], "width") == 0) {
+        if (!args[1]) {
+            cons_bad_cmd_usage(command);
+            return TRUE;
+        }
+
+        if (g_strcmp0(args[1], "off") == 0 || g_strcmp0(args[1], "none") == 0) {
+            prefs_set_wrap_width(0);
+            cons_show("Wrap width disabled.");
+            wins_resize_all();
+            return TRUE;
+        }
+
+        gint intval = 0;
+        auto_gchar gchar* err_msg = NULL;
+        gboolean res = strtoi_range(args[1], &intval, 1, G_MAXINT, &err_msg);
+        if (res) {
+            prefs_set_wrap_width(intval);
+            cons_show("Wrap width set to: %d", intval);
+            wins_resize_all();
+        } else {
+            cons_show(err_msg);
+        }
+        return TRUE;
+    }
+
     _cmd_set_boolean_preference(args[0], "Word wrap", PREF_WRAP);
 
     wins_resize_all();

@@ -219,6 +219,8 @@ void prefs_set_muc_ping_timeout(gint value);
 gint prefs_get_muc_ping_timeout(void);
 gint prefs_get_indent_width(void);
 void prefs_set_indent_width(gint value);
+gint prefs_get_wrap_width(void);
+void prefs_set_wrap_width(gint value);
 
 void prefs_set_statusbartabs(gint value);
 gint prefs_get_statusbartabs(void);

@@ -1147,16 +1147,24 @@ static const struct cmd_t command_defs[] = {
     },
 
     { CMD_PREAMBLE("/wrap",
-                   parse_args, 1, 1, &cons_wrap_setting)
+                   parse_args, 1, 2, &cons_wrap_setting)
       CMD_MAINFUNC(cmd_wrap)
       CMD_TAGS(
               CMD_TAG_UI)
       CMD_SYN(
-              "/wrap on|off")
+              "/wrap on|off",
+              "/wrap width <chars>|off")
       CMD_DESC(
-              "Enable or disable automatic word wrapping for long messages in chat and console windows.")
+              "Enable or disable automatic word wrapping for long messages in chat and console windows, or set a maximum column width.")
       CMD_ARGS(
-              { "on|off", "Enable or disable word wrapping." })
+              { "on|off", "Enable or disable word wrapping." },
+              { "width <chars>", "Maximum column width for soft word wrapping." },
+              { "width off", "Disable soft word wrapping. Wrapping at full screen width." })
+      CMD_EXAMPLES(
+              "/wrap on",
+              "/wrap off",
+              "/wrap width 80",
+              "/wrap width off")
     },
 
     { CMD_PREAMBLE("/indent",
