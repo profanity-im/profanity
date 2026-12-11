@@ -300,33 +300,43 @@ sv_ev_room_subject(const gchar* const room, const gchar* const nick, const gchar
     }
 }
 
+static gboolean
+_message_sent_while_offline(ProfMessage* message)
+{
+    if (!prefs_get_boolean(PREF_NOTIFY_ROOM_OFFLINE)) {
+        return FALSE;
+    }
+
+    if (!message->timestamp) {
+        return FALSE;
+    }
+
+    auto_gchar gchar* last_activity = accounts_get_last_activity(session_get_account_name());
+    if (!last_activity) {
+        return FALSE;
+    }
+
+    GDateTime* lastdt = g_date_time_new_from_iso8601(last_activity, NULL);
+    if (!lastdt) {
+        return FALSE;
+    }
+
+    gboolean sent_while_offline = g_date_time_difference(message->timestamp, lastdt) > 0;
+    g_date_time_unref(lastdt);
+
+    return sent_while_offline;
+}
+
 void
 sv_ev_room_history(ProfMessage* message)
 {
     _clean_incoming_message(message);
 
-    if (prefs_get_boolean(PREF_NOTIFY_ROOM_OFFLINE)) {
-        // check if this message was sent while we were offline.
-        // if so, treat it as a new message rather than a history event.
-        auto_gchar gchar* last_activity = accounts_get_last_activity(session_get_account_name());
-        int msg_is_new = 0;
-
-        if (last_activity) {
-            GDateTime* lastdt = g_date_time_new_from_iso8601(last_activity, NULL);
-
-            if (lastdt) {
-                GDateTime* msgdt = message->timestamp;
-                GTimeSpan time_diff = g_date_time_difference(msgdt, lastdt);
-
-                msg_is_new = (time_diff > 0);
-                g_date_time_unref(lastdt);
-            }
-
-            if (msg_is_new) {
-                sv_ev_room_message(message);
-                return;
-            }
-        }
+    // check if this message was sent while we were offline.
+    // if so, treat it as a new message rather than a history event.
+    if (_message_sent_while_offline(message)) {
+        sv_ev_room_message(message);
+        return;
     }
 
     ProfMucWin* mucwin = wins_get_muc(message->from_jid->barejid);
@@ -410,6 +420,27 @@ sv_ev_room_message(ProfMessage* message)
 
     if (message->is_mam) {
         // For MAM, do not print to screen immediately. It is loaded and sorted upon query completion.
+        // A MAM request made when (re)joining a room only fetches messages
+        // newer than the last one in the local database. If such a message
+        // was sent while we were offline, highlight the room as unread
+        // (status bar and roster), like delayed private messages.
+        if (_message_sent_while_offline(message)
+            && !wins_is_current((ProfWin*)mucwin)
+            && g_strcmp0(mynick, message->from_jid->resourcepart) != 0) {
+            int num = wins_get_num((ProfWin*)mucwin);
+            status_bar_new(num, WIN_MUC, mucwin->roomjid);
+
+            mucwin->unread++;
+
+            if (mention) {
+                mucwin->unread_mentions = TRUE;
+            }
+            if (triggers) {
+                mucwin->unread_triggers = TRUE;
+            }
+
+            rosterwin_roster();
+        }
         g_slist_free(mentions);
         if (triggers) {
             g_list_free_full(triggers, g_free);

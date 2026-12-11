@@ -17,5 +17,7 @@ void sv_ev_failed_login_conflict__shows__error_message_without_text(void** state
 void sv_ev_failed_login_conflict__shows__error_message_without_resource_with_text(void** state);
 void sv_ev_failed_login_conflict__shows__error_message_without_resource_without_text(void** state);
 void sv_ev_failed_login_conflict__shows__error_message_with_trailing_period(void** state);
+void sv_ev_room_message__mam_after_last_activity__marks_room_unread(void** state);
+void sv_ev_room_message__mam_before_last_activity__does_not_mark_room_unread(void** state);
 
 #endif
