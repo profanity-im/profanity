@@ -639,8 +639,17 @@ _theme_prep_fgnd(const gchar* setting, GString* lookup_str, gboolean* bold)
     auto_gchar gchar* conf_str = g_key_file_get_string(theme, "colours", setting, NULL);
     gchar* val = conf_str;
 
-    if (!val)
+    if (!val) {
+        if (g_str_has_suffix(setting, ".quote")) {
+            auto_gchar gchar* parent = g_strdup(setting);
+            gchar* dot = g_utf8_strrchr(parent, -1, '.');
+            *dot = '\0';
+
+            _theme_prep_fgnd(parent, lookup_str, bold);
+            return;
+        }
         val = g_hash_table_lookup(defaults, setting);
+    }
 
     if (g_str_has_prefix(val, "bold_")) {
         g_string_append(lookup_str, &val[5]);
@@ -699,6 +708,12 @@ theme_attrs(theme_item_t attrs)
         break;
     case THEME_TEXT_THEM:
         _theme_prep_fgnd("main.text.them", lookup_str, &bold);
+        break;
+    case THEME_TEXT_ME_QUOTE:
+        _theme_prep_fgnd("main.text.me.quote", lookup_str, &bold);
+        break;
+    case THEME_TEXT_THEM_QUOTE:
+        _theme_prep_fgnd("main.text.them.quote", lookup_str, &bold);
         break;
     case THEME_SPLASH:
         _theme_prep_fgnd("main.splash", lookup_str, &bold);

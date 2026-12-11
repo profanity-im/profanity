@@ -1814,6 +1814,60 @@ _win_printf(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* 
     va_end(arg);
 }
 
+static theme_item_t
+_win_quote_theme_item(theme_item_t theme_item)
+{
+    switch (theme_item) {
+    case THEME_TEXT_ME:
+        return THEME_TEXT_ME_QUOTE;
+    case THEME_TEXT_THEM:
+        return THEME_TEXT_THEM_QUOTE;
+    default:
+        return theme_item;
+    }
+}
+
+static void
+_win_print_message_text(ProfWin* window, const gchar* const text, theme_item_t theme_item,
+                        gboolean colour_quotes, size_t indent, int pad_indent,
+                        int sep_col, const gchar* sep_char, int sep_colour)
+{
+    WINDOW* win = window->layout->win;
+    theme_item_t quote_item = _win_quote_theme_item(theme_item);
+    gboolean wrap = prefs_get_boolean(PREF_WRAP);
+    auto_gcharv gchar** lines = g_strsplit(text, "\n", -1);
+
+    for (int i = 0; lines[i] != NULL; i++) {
+        if (i > 0) {
+            if (wrap) {
+                win_print_wrapped(win, "\n", indent, pad_indent, sep_col, sep_char, sep_colour);
+            } else {
+                wprintw(win, "\n");
+            }
+        }
+
+        gboolean is_quote = colour_quotes && quote_item != theme_item && g_str_has_prefix(lines[i], ">");
+
+        if (is_quote) {
+            wattroff(win, theme_attrs(theme_item));
+            wbkgdset(win, theme_attrs(quote_item));
+            wattron(win, theme_attrs(quote_item));
+        }
+
+        if (wrap) {
+            win_print_wrapped(win, lines[i], indent, pad_indent, sep_col, sep_char, sep_colour);
+        } else {
+            wprintw(win, "%s", lines[i]);
+        }
+
+        if (is_quote) {
+            wattroff(win, theme_attrs(quote_item));
+            wbkgdset(win, theme_attrs(theme_item));
+            wattron(win, theme_attrs(theme_item));
+        }
+    }
+}
+
 static void
 _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* time,
                     int flags, theme_item_t theme_item, const gchar* const from, const gchar* const message, DeliveryReceipt* receipt)
@@ -2102,13 +2156,10 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
 
     _win_ensure_pad_capacity(window, window->layout->win, getcury(window->layout->win));
 
-    if (prefs_get_boolean(PREF_WRAP)) {
-        win_print_wrapped(window->layout->win, message + offset, indent, pad_indent,
-                          indent_sep_col, indent_col_drawn ? indent_sep_char : NULL,
-                          (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0);
-    } else {
-        wprintw(window->layout->win, "%s", message + offset);
-    }
+    gboolean colour_quotes = !me_message && !(receipt && !receipt->received) && !(flags & UNTRUSTED);
+    _win_print_message_text(window, message + offset, theme_item, colour_quotes, indent, pad_indent,
+                            indent_sep_col, indent_col_drawn ? indent_sep_char : NULL,
+                            (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0);
 
     if (nick_overflow_rest) {
         int body_end_row = getcury(window->layout->win);
