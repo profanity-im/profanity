@@ -106,6 +106,7 @@ static gchar* _executable_autocomplete(ProfWin* window, const gchar* const input
 static gchar* _lastactivity_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _intype_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _mood_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
+static gchar* _wrap_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _strophe_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _stamp_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
 static gchar* _adhoc_cmd_autocomplete(ProfWin* window, const gchar* const input, gboolean previous);
@@ -204,6 +205,8 @@ static Autocomplete time_ac;
 static Autocomplete time_format_ac;
 static Autocomplete resource_ac;
 static Autocomplete indent_ac;
+static Autocomplete wrap_ac;
+static Autocomplete wrap_width_ac;
 static Autocomplete receipts_ac;
 static Autocomplete reconnect_ac;
 #ifdef HAVE_LIBGPGME
@@ -362,6 +365,8 @@ static Autocomplete* all_acs[] = {
     &time_format_ac,
     &resource_ac,
     &indent_ac,
+    &wrap_ac,
+    &wrap_width_ac,
     &receipts_ac,
     &reconnect_ac,
 #ifdef HAVE_LIBGPGME
@@ -943,6 +948,9 @@ cmd_ac_init(void)
     autocomplete_add(indent_ac, "system");
     autocomplete_add(indent_ac, "muc");
 
+    autocomplete_add(wrap_ac, "width");
+    autocomplete_add(wrap_width_ac, "off");
+
     autocomplete_add(receipts_ac, "send");
     autocomplete_add(receipts_ac, "request");
 
@@ -1310,6 +1318,7 @@ cmd_ac_init(void)
     g_hash_table_insert(ac_funcs, "/history", _history_autocomplete);
     g_hash_table_insert(ac_funcs, "/privacy", _privacy_autocomplete);
     g_hash_table_insert(ac_funcs, "/mood", _mood_autocomplete);
+    g_hash_table_insert(ac_funcs, "/wrap", _wrap_autocomplete);
     g_hash_table_insert(ac_funcs, "/notify", _notify_autocomplete);
     g_hash_table_insert(ac_funcs, "/occupants", _occupants_autocomplete);
 #ifdef HAVE_OMEMO
@@ -1715,7 +1724,7 @@ _cmd_ac_complete_params(ProfWin* window, const gchar* const input, gboolean prev
 
     // autocomplete boolean settings
     gchar* boolean_choices[] = { "/beep", "/states", "/outtype", "/flash", "/splash",
-                                 "/vercheck", "/privileges", "/wrap",
+                                 "/vercheck", "/privileges",
                                  "/carbons", "/slashguard", "/silence" };
 
     for (size_t i = 0; i < G_N_ELEMENTS(boolean_choices); i++) {
@@ -4160,6 +4169,29 @@ _mood_autocomplete(ProfWin* window, const gchar* const input, gboolean previous)
     }
 
     return result;
+}
+
+static gchar*
+_wrap_autocomplete(ProfWin* window, const gchar* const input, gboolean previous)
+{
+    gchar* found = NULL;
+
+    found = autocomplete_param_with_ac(input, "/wrap width", wrap_width_ac, FALSE, previous);
+    if (found) {
+        return found;
+    }
+
+    found = autocomplete_param_with_func(input, "/wrap", prefs_autocomplete_boolean_choice, previous, NULL);
+    if (found) {
+        return found;
+    }
+
+    found = autocomplete_param_with_ac(input, "/wrap", wrap_ac, FALSE, previous);
+    if (found) {
+        return found;
+    }
+
+    return NULL;
 }
 
 static gchar*

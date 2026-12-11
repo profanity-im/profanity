@@ -63,7 +63,7 @@ win_indent_sep(WINDOW* win, int size, int sep_col, const gchar* sep_char, int se
 }
 
 void
-win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pad_indent, int sep_col, const gchar* sep_char, int sep_colour)
+win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pad_indent, int sep_col, const gchar* sep_char, int sep_colour, size_t wrap_width)
 {
     if (!win || !message) {
         return;
@@ -73,13 +73,24 @@ win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pa
     int wordi = 0;
     auto_gchar gchar* word = g_malloc(strlen(message) + 1);
 
+    size_t pad_maxx = (size_t)getmaxx(win);
+    size_t maxx = pad_maxx;
+    if (wrap_width > 0 && wrap_width < pad_maxx) {
+        maxx = wrap_width;
+        if (maxx <= indent + pad_indent && pad_maxx > indent + pad_indent) {
+            maxx = indent + pad_indent + 1;
+        }
+    }
+
     gchar* curr_ch = g_utf8_offset_to_pointer(message, 0);
 
     while (*curr_ch != '\0') {
 
         // handle space
         if (*curr_ch == ' ') {
-            waddch(win, ' ');
+            if ((size_t)getcurx(win) < maxx) {
+                waddch(win, ' ');
+            }
             curr_ch = g_utf8_next_char(curr_ch);
 
             // handle newline
@@ -112,7 +123,6 @@ win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pa
             gboolean firstline = (cury == starty);
             size_t min_x = firstline ? indent : (indent + pad_indent);
             size_t effective_curx = (curx < min_x) ? min_x : curx;
-            size_t maxx = getmaxx(win);
 
             // wrap required
             if (effective_curx + wordlen > maxx) {
@@ -122,6 +132,22 @@ win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pa
                 if (wordlen > linelen) {
                     gchar* word_ch = g_utf8_offset_to_pointer(word, 0);
                     while (*word_ch != '\0') {
+                        curx = (size_t)getcurx(win);
+                        gchar* next = g_utf8_next_char(word_ch);
+                        gchar ch_buf[8] = { 0 };
+                        int ch_bytes = (int)(next - word_ch);
+                        if (ch_bytes > 0 && ch_bytes < 8) {
+                            memcpy(ch_buf, word_ch, ch_bytes);
+                        }
+                        int ch_disp = utf8_display_len(ch_buf);
+                        if (ch_disp <= 0) {
+                            ch_disp = 1;
+                        }
+
+                        if (curx + ch_disp > maxx) {
+                            waddch(win, '\n');
+                        }
+
                         curx = (size_t)getcurx(win);
                         cury = getcury(win);
                         gboolean firstline = cury == starty;
@@ -133,8 +159,7 @@ win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pa
                             win_indent_sep(win, indent + pad_indent, sep_col, sep_char, sep_colour);
                         }
 
-                        gchar* next = g_utf8_next_char(word_ch);
-                        waddnstr(win, word_ch, (int)(next - word_ch));
+                        waddnstr(win, word_ch, ch_bytes);
                         word_ch = next;
                     }
 
