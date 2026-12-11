@@ -1135,6 +1135,43 @@ cons_wrap_setting(void)
 }
 
 void
+cons_indent_setting(void)
+{
+    if (prefs_get_boolean(PREF_INDENT))
+        cons_show("Message indent (/indent)            : ON");
+    else
+        cons_show("Message indent (/indent)            : OFF");
+    cons_show("Indent width (/indent)              : %d", prefs_get_indent_width());
+
+    auto_gchar gchar* indent_char = prefs_get_string(PREF_INDENT_CHAR);
+    if (indent_char && indent_char[0] != '\0')
+        cons_show("Indent separator (/indent)          : %s", indent_char);
+    else
+        cons_show("Indent separator (/indent)          : none");
+
+    if (prefs_get_boolean(PREF_INDENT_ELIDE))
+        cons_show("Indent name eliding (/indent)       : ON");
+    else
+        cons_show("Indent name eliding (/indent)       : OFF");
+
+    auto_gchar gchar* indent_ellipsis = prefs_get_string(PREF_INDENT_ELLIPSIS);
+    if (indent_ellipsis && indent_ellipsis[0] != '\0')
+        cons_show("Indent ellipsis (/indent)           : %s", indent_ellipsis);
+    else
+        cons_show("Indent ellipsis (/indent)           : none");
+
+    if (prefs_get_boolean(PREF_INDENT_SYSTEM))
+        cons_show("Indent system lines (/indent)       : ON");
+    else
+        cons_show("Indent system lines (/indent)       : OFF");
+
+    if (prefs_get_boolean(PREF_INDENT_MUC))
+        cons_show("Indent room continuations (/indent) : ON");
+    else
+        cons_show("Indent room continuations (/indent) : OFF");
+}
+
+void
 cons_titlebar_setting(void)
 {
     cons_winpos_setting();
@@ -1573,6 +1610,7 @@ cons_show_ui_prefs(void)
     cons_spellcheck_setting();
     cons_winpos_setting();
     cons_wrap_setting();
+    cons_indent_setting();
     cons_time_setting();
     cons_resource_setting();
     cons_vercheck_setting();

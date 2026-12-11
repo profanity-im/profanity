@@ -392,6 +392,7 @@ core_sources = files(
   'src/event/server_events.c',
   'src/event/client_events.c',
   'src/ui/window.c',
+  'src/ui/wrap.c',
   'src/ui/core.c',
   'src/ui/titlebar.c',
   'src/ui/statusbar.c',
@@ -565,6 +566,7 @@ if get_option('tests')
     unittest_sources = files(
       'src/xmpp/contact.c',
       'src/common.c',
+      'src/ui/wrap.c',
       'src/profanity.c',
       'src/xmpp/chat_session.c',
       'src/xmpp/muc.c',
@@ -643,8 +645,10 @@ if get_option('tests')
       'tests/unittests/command/test_cmd_roster.c',
       'tests/unittests/command/test_cmd_ac.c',
       'tests/unittests/command/test_cmd_disconnect.c',
+      'tests/unittests/command/test_cmd_indent.c',
       'tests/unittests/command/test_cmd_mucping.c',
       'tests/unittests/ui/test_window_list.c',
+      'tests/unittests/ui/test_wrap.c',
       'tests/unittests/unittests.c',
       )
 

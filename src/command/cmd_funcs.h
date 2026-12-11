@@ -126,6 +126,7 @@ gboolean cmd_role(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_privileges(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_presence(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_wrap(ProfWin* window, const gchar* const command, gchar** args);
+gboolean cmd_indent(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_time(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_resource(ProfWin* window, const gchar* const command, gchar** args);
 gboolean cmd_titlebar(ProfWin* window, const gchar* const command, gchar** args);

@@ -1034,6 +1034,10 @@ cons_wrap_setting(void)
 {
 }
 void
+cons_indent_setting(void)
+{
+}
+void
 cons_winstidy_setting(void)
 {
 }

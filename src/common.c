@@ -351,6 +351,40 @@ utf8_display_len(const gchar* const str)
     return len;
 }
 
+// advance from the start of str over whole characters worth at most max_cols
+// display columns, counting columns the way utf8_display_len does. Returns
+// the first character not taken; cols_used (if non-NULL) receives the columns
+// consumed, which can come up one short of max_cols when a double-width
+// character straddles the limit - and can even be 0 if the first character
+// alone is too wide. Stops at the terminator, so a column budget longer than
+// the string is safe (unlike g_utf8_offset_to_pointer, which walks blindly
+// past the end).
+gchar*
+utf8_advance_cols(const gchar* const str, int max_cols, int* cols_used)
+{
+    if (!str) {
+        if (cols_used) {
+            *cols_used = 0;
+        }
+        return NULL;
+    }
+
+    const gchar* curr = str;
+    int cols = 0;
+    while (*curr != '\0') {
+        int ch_width = g_unichar_iswide(g_utf8_get_char(curr)) ? 2 : 1;
+        if (cols + ch_width > max_cols) {
+            break;
+        }
+        cols += ch_width;
+        curr = g_utf8_next_char(curr);
+    }
+    if (cols_used) {
+        *cols_used = cols;
+    }
+    return (gchar*)curr;
+}
+
 /**
  * Removes illegal XML 1.0 characters from a string.
  *

@@ -70,6 +70,12 @@ typedef enum {
     PREF_MUC_PRIVILEGES,
     PREF_PRESENCE,
     PREF_WRAP,
+    PREF_INDENT,
+    PREF_INDENT_CHAR,
+    PREF_INDENT_ELIDE,
+    PREF_INDENT_ELLIPSIS,
+    PREF_INDENT_SYSTEM,
+    PREF_INDENT_MUC,
     PREF_TIME_CONSOLE,
     PREF_TIME_CHAT,
     PREF_TIME_MUC,
@@ -211,6 +217,8 @@ void prefs_set_muc_ping_interval(gint value);
 gint prefs_get_muc_ping_interval(void);
 void prefs_set_muc_ping_timeout(gint value);
 gint prefs_get_muc_ping_timeout(void);
+gint prefs_get_indent_width(void);
+void prefs_set_indent_width(gint value);
 
 void prefs_set_statusbartabs(gint value);
 gint prefs_get_statusbartabs(void);

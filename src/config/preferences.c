@@ -723,6 +723,24 @@ prefs_set_max_log_size(gint value)
 }
 
 gint
+prefs_get_indent_width(void)
+{
+    gint result = g_key_file_get_integer(prefs, PREF_GROUP_UI, "indent.width", NULL);
+
+    if (result < 1) {
+        return 10;
+    } else {
+        return result;
+    }
+}
+
+void
+prefs_set_indent_width(gint value)
+{
+    g_key_file_set_integer(prefs, PREF_GROUP_UI, "indent.width", value);
+}
+
+gint
 prefs_get_reconnect(void)
 {
     if (!g_key_file_has_key(prefs, PREF_GROUP_CONNECTION, "reconnect", NULL)) {
@@ -1804,6 +1822,12 @@ _get_group(preference_t pref)
     case PREF_MUC_PRIVILEGES:
     case PREF_PRESENCE:
     case PREF_WRAP:
+    case PREF_INDENT:
+    case PREF_INDENT_CHAR:
+    case PREF_INDENT_ELIDE:
+    case PREF_INDENT_ELLIPSIS:
+    case PREF_INDENT_SYSTEM:
+    case PREF_INDENT_MUC:
     case PREF_TIME_CONSOLE:
     case PREF_TIME_CHAT:
     case PREF_TIME_MUC:
@@ -2069,6 +2093,18 @@ _get_key(preference_t pref)
         return "presence";
     case PREF_WRAP:
         return "wrap";
+    case PREF_INDENT:
+        return "indent";
+    case PREF_INDENT_CHAR:
+        return "indent.char";
+    case PREF_INDENT_ELIDE:
+        return "indent.elide";
+    case PREF_INDENT_ELLIPSIS:
+        return "indent.ellipsis";
+    case PREF_INDENT_SYSTEM:
+        return "indent.system";
+    case PREF_INDENT_MUC:
+        return "indent.muc";
     case PREF_TIME_CONSOLE:
         return "time.console";
     case PREF_TIME_CHAT:
@@ -2253,6 +2289,9 @@ _get_default_boolean(preference_t pref)
     case PREF_MUC_PRIVILEGES:
     case PREF_PRESENCE:
     case PREF_WRAP:
+    case PREF_INDENT_ELIDE:
+    case PREF_INDENT_SYSTEM:
+    case PREF_INDENT_MUC:
     case PREF_RESOURCE_TITLE:
     case PREF_RESOURCE_MESSAGE:
     case PREF_ROSTER:
@@ -2305,6 +2344,10 @@ static gchar*
 _get_default_string(preference_t pref)
 {
     switch (pref) {
+    case PREF_INDENT_CHAR:
+        return "|";
+    case PREF_INDENT_ELLIPSIS:
+        return "…";
     case PREF_AUTOAWAY_MODE:
         return "off";
     case PREF_OTR_LOG:
