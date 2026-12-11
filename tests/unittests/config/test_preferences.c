@@ -81,6 +81,12 @@ prefs_indent_elide__returns__default(void** state)
 }
 
 void
+prefs_notify_room_offline__returns__default(void** state)
+{
+    assert_true(prefs_get_boolean(PREF_NOTIFY_ROOM_OFFLINE));
+}
+
+void
 prefs_indent_ellipsis__returns__default(void** state)
 {
     gchar* setting = prefs_get_string(PREF_INDENT_ELLIPSIS);

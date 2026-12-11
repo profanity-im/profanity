@@ -230,3 +230,105 @@ sv_ev_failed_login_conflict__shows__error_message_with_trailing_period(void** st
 
     sv_ev_failed_login_conflict("laptop", "Replaced by new connection.");
 }
+
+static ProfMucWin*
+_create_mucwin(const gchar* const roomjid, ProfConsoleWin** console_out)
+{
+    ProfConsoleWin* console = g_new0(ProfConsoleWin, 1);
+    console->window.type = WIN_CONSOLE;
+    will_return(win_create_console, &console->window);
+    wins_init();
+    *console_out = console;
+
+    muc_init();
+    muc_join(roomjid, "mynick", NULL, FALSE);
+
+    ProfMucWin* mucwin = g_new0(ProfMucWin, 1);
+    mucwin->window.type = WIN_MUC;
+    mucwin->roomjid = g_strdup(roomjid);
+    will_return(win_create_muc, &mucwin->window);
+    wins_new_muc(roomjid);
+
+    return mucwin;
+}
+
+static void
+_free_mucwin(ProfMucWin* mucwin, ProfConsoleWin* console)
+{
+    wins_destroy();
+    muc_leave(mucwin->roomjid);
+    g_free(mucwin->roomjid);
+    autocomplete_free(mucwin->window.quotes_ac);
+    g_free(mucwin);
+    g_free(console);
+}
+
+static ProfMessage*
+_create_mam_message(const gchar* const roomjid, const gchar* const plain, const gchar* const timestamp)
+{
+    ProfMessage* message = g_new0(ProfMessage, 1);
+
+    gchar* fulljid = g_strdup_printf("%s/somenick", roomjid);
+    message->from_jid = jid_create(fulljid);
+    g_free(fulljid);
+    message->plain = g_strdup(plain);
+    message->timestamp = g_date_time_new_from_iso8601(timestamp, NULL);
+    message->enc = PROF_MSG_ENC_NONE;
+    message->type = PROF_MSG_TYPE_MUC;
+    message->is_mam = TRUE;
+
+    return message;
+}
+
+static void
+_free_message(ProfMessage* message)
+{
+    jid_destroy(message->from_jid);
+    g_free(message->plain);
+    g_clear_pointer(&message->timestamp, g_date_time_unref);
+    g_free(message);
+}
+
+void
+sv_ev_room_message__mam_after_last_activity__marks_room_unread(void** state)
+{
+    const gchar* roomjid = "room@conf.server";
+    ProfConsoleWin* console = NULL;
+    ProfMucWin* mucwin = _create_mucwin(roomjid, &console);
+
+    will_return(session_get_account_name, "testaccount");
+    will_return(accounts_get_last_activity, g_strdup("2024-01-01T12:00:00Z"));
+
+    ProfMessage* message = _create_mam_message(roomjid, "hello mynick", "2024-01-01T13:00:00Z");
+    assert_non_null(message->timestamp);
+
+    sv_ev_room_message(message);
+
+    assert_int_equal(mucwin->unread, 1);
+    assert_true(mucwin->unread_mentions);
+
+    _free_message(message);
+    _free_mucwin(mucwin, console);
+}
+
+void
+sv_ev_room_message__mam_before_last_activity__does_not_mark_room_unread(void** state)
+{
+    const gchar* roomjid = "room@conf.server";
+    ProfConsoleWin* console = NULL;
+    ProfMucWin* mucwin = _create_mucwin(roomjid, &console);
+
+    will_return(session_get_account_name, "testaccount");
+    will_return(accounts_get_last_activity, g_strdup("2024-01-01T12:00:00Z"));
+
+    ProfMessage* message = _create_mam_message(roomjid, "hello", "2024-01-01T11:00:00Z");
+    assert_non_null(message->timestamp);
+
+    sv_ev_room_message(message);
+
+    assert_int_equal(mucwin->unread, 0);
+    assert_false(mucwin->unread_mentions);
+
+    _free_message(message);
+    _free_mucwin(mucwin, console);
+}
