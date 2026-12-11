@@ -93,12 +93,15 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("titlebar.dnd"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("titlebar.xa"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("titlebar.scrolled"), g_strdup("default"));
+    g_hash_table_insert(defaults, g_strdup("titlebar.attention"), g_strdup("white"));
+    g_hash_table_insert(defaults, g_strdup("titlebar.typing"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.text"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.brackets"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("statusbar.active"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("statusbar.current"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("statusbar.new"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("statusbar.time"), g_strdup("white"));
+    g_hash_table_insert(defaults, g_strdup("statusbar.prompt"), g_strdup("white"));
     g_hash_table_insert(defaults, g_strdup("me"), g_strdup("yellow"));
     g_hash_table_insert(defaults, g_strdup("them"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("receipt.sent"), g_strdup("red"));
@@ -145,6 +148,8 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("roster.room.unread"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("roster.room.trigger"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("roster.room.mention"), g_strdup("green"));
+    g_hash_table_insert(defaults, g_strdup("roster.resource"), g_strdup("green"));
+    g_hash_table_insert(defaults, g_strdup("roster.status"), g_strdup("green"));
     g_hash_table_insert(defaults, g_strdup("occupants.header"), g_strdup("yellow"));
     g_hash_table_insert(defaults, g_strdup("untrusted"), g_strdup("red"));
     g_hash_table_insert(defaults, g_strdup("cmd.wins.unread"), g_strdup("default"));
@@ -287,6 +292,7 @@ _load_preferences(void)
     _set_boolean_preference("tls.show", PREF_TLS_SHOW);
     _set_boolean_preference("statusbar.show.name", PREF_STATUSBAR_SHOW_NAME);
     _set_boolean_preference("statusbar.show.number", PREF_STATUSBAR_SHOW_NUMBER);
+    _set_boolean_preference("statusbar.show.read", PREF_STATUSBAR_SHOW_READ);
 
     // load strings from theme and set them to prefs
     _set_string_preference("time.console", PREF_TIME_CONSOLE);
@@ -317,6 +323,14 @@ _load_preferences(void)
     _set_string_preference("statusbar.chat", PREF_STATUSBAR_CHAT);
     _set_string_preference("statusbar.room.title", PREF_STATUSBAR_ROOM_TITLE);
     _set_string_preference("titlebar.muc.title", PREF_TITLEBAR_MUC_TITLE);
+    _set_string_preference("titlebar.typing.text", PREF_TITLEBAR_TYPING_TEXT);
+
+    if (g_key_file_has_key(theme, "ui", "statusbar.tabmode", NULL)) {
+        auto_gchar gchar* val = g_key_file_get_string(theme, "ui", "statusbar.tabmode", NULL);
+        if (g_strcmp0(val, "default") == 0 || g_strcmp0(val, "dynamic") == 0 || g_strcmp0(val, "actlist") == 0) {
+            prefs_set_string(PREF_STATUSBAR_TABMODE, val);
+        }
+    }
 
     // load ints from theme and set them to prefs
     // with custom set functions
@@ -434,6 +448,13 @@ _load_preferences(void)
         }
     }
 
+    if (g_key_file_has_key(theme, "ui", "ox.char", NULL)) {
+        auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "ox.char", NULL);
+        if (ch && g_utf8_strlen(ch, 4) == 1) {
+            prefs_set_ox_char(ch);
+        }
+    }
+
     if (g_key_file_has_key(theme, "ui", "omemo.char", NULL)) {
         auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "omemo.char", NULL);
         if (ch && g_utf8_strlen(ch, 4) == 1) {
@@ -445,6 +466,20 @@ _load_preferences(void)
         auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "correction.char", NULL);
         if (ch && g_utf8_strlen(ch, 4) == 1) {
             prefs_set_correction_char(ch);
+        }
+    }
+
+    if (g_key_file_has_key(theme, "ui", "trackbar.char", NULL)) {
+        auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "trackbar.char", NULL);
+        if (ch && g_utf8_strlen(ch, 4) == 1) {
+            prefs_set_trackbar_char(ch);
+        }
+    }
+
+    if (g_key_file_has_key(theme, "ui", "statusbar.selected.char", NULL)) {
+        auto_gchar gchar* ch = g_key_file_get_string(theme, "ui", "statusbar.selected.char", NULL);
+        if (ch && (g_strcmp0(ch, "none") == 0 || g_utf8_strlen(ch, 4) == 1)) {
+            prefs_set_statusbar_selected_char(ch);
         }
     }
 
@@ -704,6 +739,9 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_SCROLLED:
         _theme_prep_fgnd("titlebar.scrolled", lookup_str, &bold);
         break;
+    case THEME_TITLE_ATTENTION:
+        _theme_prep_fgnd("titlebar.attention", lookup_str, &bold);
+        break;
     case THEME_TITLE_UNENCRYPTED:
         _theme_prep_fgnd("titlebar.unencrypted", lookup_str, &bold);
         break;
@@ -734,6 +772,9 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_XA:
         _theme_prep_fgnd("titlebar.xa", lookup_str, &bold);
         break;
+    case THEME_TITLE_TYPING:
+        _theme_prep_fgnd("titlebar.typing", lookup_str, &bold);
+        break;
     case THEME_STATUS_TEXT:
         _theme_prep_fgnd("statusbar.text", lookup_str, &bold);
         break;
@@ -751,6 +792,9 @@ theme_attrs(theme_item_t attrs)
         break;
     case THEME_STATUS_TIME:
         _theme_prep_fgnd("statusbar.time", lookup_str, &bold);
+        break;
+    case THEME_STATUS_PROMPT:
+        _theme_prep_fgnd("statusbar.prompt", lookup_str, &bold);
         break;
     case THEME_ME:
         _theme_prep_fgnd("me", lookup_str, &bold);
@@ -890,6 +934,12 @@ theme_attrs(theme_item_t attrs)
     case THEME_ROSTER_ROOM_MENTION:
         _theme_prep_fgnd("roster.room.mention", lookup_str, &bold);
         break;
+    case THEME_ROSTER_RESOURCE:
+        _theme_prep_fgnd("roster.resource", lookup_str, &bold);
+        break;
+    case THEME_ROSTER_STATUS:
+        _theme_prep_fgnd("roster.status", lookup_str, &bold);
+        break;
     case THEME_OCCUPANTS_HEADER:
         _theme_prep_fgnd("occupants.header", lookup_str, &bold);
         break;
@@ -976,6 +1026,7 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_TEXT:
     case THEME_TITLE_BRACKET:
     case THEME_TITLE_SCROLLED:
+    case THEME_TITLE_ATTENTION:
     case THEME_TITLE_UNENCRYPTED:
     case THEME_TITLE_ENCRYPTED:
     case THEME_TITLE_UNTRUSTED:
@@ -986,6 +1037,7 @@ theme_attrs(theme_item_t attrs)
     case THEME_TITLE_CHAT:
     case THEME_TITLE_DND:
     case THEME_TITLE_XA:
+    case THEME_TITLE_TYPING:
         _theme_prep_bgnd("titlebar", "blue", lookup_str);
         break;
     case THEME_STATUS_TEXT:
@@ -994,6 +1046,7 @@ theme_attrs(theme_item_t attrs)
     case THEME_STATUS_CURRENT:
     case THEME_STATUS_NEW:
     case THEME_STATUS_TIME:
+    case THEME_STATUS_PROMPT:
         _theme_prep_bgnd("statusbar", "blue", lookup_str);
         break;
     default:

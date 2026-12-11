@@ -117,6 +117,7 @@ typedef enum {
     PREF_RESOURCE_MESSAGE,
     PREF_ENC_WARN,
     PREF_TITLEBAR_MUC_TITLE,
+    PREF_TITLEBAR_TYPING_TEXT,
     PREF_PGP_LOG,
     PREF_PGP_SENDFILE,
     PREF_PGP_PUBKEY_AUTOIMPORT,
@@ -277,6 +278,14 @@ void prefs_set_occupants_indent(gint value);
 
 gchar* prefs_get_correction_char(void);
 void prefs_set_correction_char(gchar* ch);
+
+gchar* prefs_get_trackbar_char(void);
+void prefs_set_trackbar_char(gchar* ch);
+void prefs_clear_trackbar_char(void);
+
+gchar* prefs_get_statusbar_selected_char(void);
+void prefs_set_statusbar_selected_char(gchar* ch);
+void prefs_clear_statusbar_selected_char(void);
 
 void prefs_set_tray_timer(gint value);
 gint prefs_get_tray_timer(void);

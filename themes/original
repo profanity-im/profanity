@@ -15,6 +15,7 @@ titlebar.dnd=white
 titlebar.xa=white
 statusbar=blue
 statusbar.text=white
+statusbar.prompt=white
 statusbar.time=white
 statusbar.brackets=cyan
 statusbar.active=cyan
@@ -75,6 +76,8 @@ roster.room=green
 roster.room.unread=green
 roster.room.mention=green
 roster.room.trigger=green
+roster.resource=green
+roster.status=green
 occupants.header=yellow
 receipt.sent=red
 

@@ -2439,11 +2439,13 @@ cons_theme_properties(void)
     _cons_theme_bar_prop(console, THEME_TITLE_BRACKET, "titlebar.brackets");
 
     _cons_theme_bar_prop(console, THEME_TITLE_SCROLLED, "titlebar.scrolled");
+    _cons_theme_bar_prop(console, THEME_TITLE_ATTENTION, "titlebar.attention");
 
     _cons_theme_bar_prop(console, THEME_TITLE_UNENCRYPTED, "titlebar.unencrypted");
     _cons_theme_bar_prop(console, THEME_TITLE_ENCRYPTED, "titlebar.encrypted");
     _cons_theme_bar_prop(console, THEME_TITLE_UNTRUSTED, "titlebar.untrusted");
     _cons_theme_bar_prop(console, THEME_TITLE_TRUSTED, "titlebar.trusted");
+    _cons_theme_bar_prop(console, THEME_TITLE_TYPING, "titlebar.typing");
 
     _cons_theme_bar_prop(console, THEME_TITLE_CHAT, "titlebar.chat");
     _cons_theme_bar_prop(console, THEME_TITLE_ONLINE, "titlebar.online");
@@ -2458,6 +2460,7 @@ cons_theme_properties(void)
     _cons_theme_bar_prop(console, THEME_STATUS_CURRENT, "statusbar.current");
     _cons_theme_bar_prop(console, THEME_STATUS_NEW, "statusbar.new");
     _cons_theme_bar_prop(console, THEME_STATUS_TIME, "statusbar.time");
+    _cons_theme_bar_prop(console, THEME_STATUS_PROMPT, "statusbar.prompt");
 
     _cons_theme_prop(console, THEME_TIME, "main.time");
     _cons_theme_prop(console, THEME_TEXT, "main.text");
@@ -2519,6 +2522,8 @@ cons_theme_properties(void)
     _cons_theme_prop(console, THEME_ROSTER_ROOM_UNREAD, "roster.room.unread");
     _cons_theme_prop(console, THEME_ROSTER_ROOM_TRIGGER, "roster.room.trigger");
     _cons_theme_prop(console, THEME_ROSTER_ROOM_MENTION, "roster.room.mention");
+    _cons_theme_prop(console, THEME_ROSTER_RESOURCE, "roster.resource");
+    _cons_theme_prop(console, THEME_ROSTER_STATUS, "roster.status");
 
     _cons_theme_prop(console, THEME_OCCUPANTS_HEADER, "occupants.header");
 

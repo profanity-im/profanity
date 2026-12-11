@@ -15,6 +15,7 @@ titlebar.dnd=bold_red
 titlebar.chat=bold_green
 statusbar=blue
 statusbar.text=bold_white
+statusbar.prompt=bold_white
 statusbar.time=bold_white
 statusbar.brackets=bold_white
 statusbar.active=bold_cyan
@@ -75,9 +76,10 @@ roster.room=green
 roster.room.unread=bold_green
 roster.room.mention=bold_cyan
 roster.room.trigger=bold_blue
+roster.resource=green
+roster.status=green
 occupants.header=bold_yellow
 receipt.sent=bold_black
-receipt.sent=bold_red
 
 [ui]
 beep=false

@@ -1311,6 +1311,54 @@ prefs_set_correction_char(gchar* ch)
     }
 }
 
+gchar*
+prefs_get_trackbar_char(void)
+{
+    gchar* resultstr = g_key_file_get_string(prefs, PREF_GROUP_UI, "trackbar.char", NULL);
+
+    return resultstr ? resultstr : g_strdup("-");
+}
+
+void
+prefs_set_trackbar_char(gchar* ch)
+{
+    if (g_utf8_strlen(ch, 4) == 1) {
+        g_key_file_set_string(prefs, PREF_GROUP_UI, "trackbar.char", ch);
+    } else {
+        log_error("Could not set trackbar char: %s", ch);
+    }
+}
+
+void
+prefs_clear_trackbar_char(void)
+{
+    g_key_file_remove_key(prefs, PREF_GROUP_UI, "trackbar.char", NULL);
+}
+
+gchar*
+prefs_get_statusbar_selected_char(void)
+{
+    gchar* resultstr = g_key_file_get_string(prefs, PREF_GROUP_UI, "statusbar.selected.char", NULL);
+
+    return resultstr ? resultstr : g_strdup("-");
+}
+
+void
+prefs_set_statusbar_selected_char(gchar* ch)
+{
+    if (g_strcmp0(ch, "none") == 0 || g_utf8_strlen(ch, 4) == 1) {
+        g_key_file_set_string(prefs, PREF_GROUP_UI, "statusbar.selected.char", ch);
+    } else {
+        log_error("Could not set statusbar selected char: %s", ch);
+    }
+}
+
+void
+prefs_clear_statusbar_selected_char(void)
+{
+    g_key_file_remove_key(prefs, PREF_GROUP_UI, "statusbar.selected.char", NULL);
+}
+
 gboolean
 prefs_add_room_notify_trigger(const gchar* const text)
 {
@@ -1807,6 +1855,7 @@ _get_group(preference_t pref)
     case PREF_STATUSBAR_ROOM_TITLE:
     case PREF_STATUSBAR_TABMODE:
     case PREF_TITLEBAR_MUC_TITLE:
+    case PREF_TITLEBAR_TYPING_TEXT:
     case PREF_SLASH_GUARD:
     case PREF_COMPOSE_EDITOR:
     case PREF_OUTGOING_STAMP:
@@ -2092,6 +2141,8 @@ _get_key(preference_t pref)
         return "enc.warn";
     case PREF_TITLEBAR_MUC_TITLE:
         return "titlebar.muc.title";
+    case PREF_TITLEBAR_TYPING_TEXT:
+        return "titlebar.typing.text";
     case PREF_PGP_LOG:
         return "log";
     case PREF_PGP_SENDFILE:
@@ -2318,6 +2369,8 @@ _get_default_string(preference_t pref)
         return "default";
     case PREF_TITLEBAR_MUC_TITLE:
         return "name";
+    case PREF_TITLEBAR_TYPING_TEXT:
+        return "(typing...)";
     case PREF_OMEMO_LOG:
         return "on";
     case PREF_OMEMO_POLICY:

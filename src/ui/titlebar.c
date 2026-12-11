@@ -206,7 +206,12 @@ _title_bar_draw(void)
         _show_scrolled(current);
 
         if (typing) {
-            wprintw(win, " (typing...)");
+            int typing_attrs = theme_attrs(THEME_TITLE_TYPING);
+            auto_gchar gchar* typing_text = prefs_get_string(PREF_TITLEBAR_TYPING_TEXT);
+            wprintw(win, " ");
+            wattron(win, typing_attrs);
+            wprintw(win, "%s", typing_text ? typing_text : "(typing...)");
+            wattroff(win, typing_attrs);
         }
     } else if (current && current->type == WIN_MUC) {
         ProfMucWin* mucwin = (ProfMucWin*)current;
@@ -224,17 +229,17 @@ _title_bar_draw(void)
 static void
 _show_attention(ProfWin* current, gboolean attention)
 {
-    int bracket_attrs = theme_attrs(THEME_TITLE_BRACKET);
-    int text_attrs = theme_attrs(THEME_TITLE_TEXT);
-
     if (attention) {
+        int bracket_attrs = theme_attrs(THEME_TITLE_BRACKET);
+        int attention_attrs = theme_attrs(THEME_TITLE_ATTENTION);
+
         wprintw(win, " ");
         wattron(win, bracket_attrs);
         wprintw(win, "[");
         wattroff(win, bracket_attrs);
-        wattron(win, text_attrs);
+        wattron(win, attention_attrs);
         wprintw(win, "ATTENTION");
-        wattroff(win, text_attrs);
+        wattroff(win, attention_attrs);
         wattron(win, bracket_attrs);
         wprintw(win, "]");
         wattroff(win, bracket_attrs);

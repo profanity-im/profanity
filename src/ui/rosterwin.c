@@ -417,13 +417,12 @@ _rosterwin_presence(ProfLayoutSplit* layout, const char* presence, const char* s
     if (by_presence) {
         if (status && prefs_get_boolean(PREF_ROSTER_STATUS)) {
 
-            wattron(layout->subwin, theme_attrs(colour));
+            wattron(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
             if (presence_indent == -1) {
                 GString* msg = g_string_new("");
                 g_string_append_printf(msg, ": \"%s\"", status);
                 win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
                 g_string_free(msg, TRUE);
-                wattroff(layout->subwin, theme_attrs(colour));
             } else {
                 GString* msg = g_string_new(" ");
                 while (current_indent > 0) {
@@ -434,44 +433,69 @@ _rosterwin_presence(ProfLayoutSplit* layout, const char* presence, const char* s
                 win_sub_newline_lazy(layout->subwin);
                 win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
                 g_string_free(msg, TRUE);
-                wattroff(layout->subwin, theme_attrs(colour));
             }
+            wattroff(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
         }
 
         // show both presence and status when not grouped by presence
     } else if (prefs_get_boolean(PREF_ROSTER_PRESENCE) || (status && prefs_get_boolean(PREF_ROSTER_STATUS))) {
-        wattron(layout->subwin, theme_attrs(colour));
         if (presence_indent == -1) {
-            GString* msg = g_string_new("");
             if (prefs_get_boolean(PREF_ROSTER_PRESENCE)) {
+                GString* msg = g_string_new("");
                 g_string_append_printf(msg, ": %s", presence);
+                wattron(layout->subwin, theme_attrs(colour));
+                win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
+                g_string_free(msg, TRUE);
+                wattroff(layout->subwin, theme_attrs(colour));
                 if (status && prefs_get_boolean(PREF_ROSTER_STATUS)) {
-                    g_string_append_printf(msg, " \"%s\"", status);
+                    GString* status_msg = g_string_new("");
+                    g_string_append_printf(status_msg, " \"%s\"", status);
+                    wattron(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
+                    win_sub_print(layout->subwin, status_msg->str, FALSE, wrap, current_indent);
+                    g_string_free(status_msg, TRUE);
+                    wattroff(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
                 }
             } else if (status && prefs_get_boolean(PREF_ROSTER_STATUS)) {
+                GString* msg = g_string_new("");
                 g_string_append_printf(msg, ": \"%s\"", status);
+                wattron(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
+                win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
+                g_string_free(msg, TRUE);
+                wattroff(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
             }
-            win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
-            g_string_free(msg, TRUE);
-            wattroff(layout->subwin, theme_attrs(colour));
         } else {
-            GString* msg = g_string_new(" ");
-            while (current_indent > 0) {
-                g_string_append(msg, " ");
-                current_indent--;
+            GString* indent_str = g_string_new(" ");
+            int indent_loop = current_indent;
+            while (indent_loop > 0) {
+                g_string_append(indent_str, " ");
+                indent_loop--;
             }
             if (prefs_get_boolean(PREF_ROSTER_PRESENCE)) {
+                GString* msg = g_string_new(indent_str->str);
                 g_string_append(msg, presence);
+                win_sub_newline_lazy(layout->subwin);
+                wattron(layout->subwin, theme_attrs(colour));
+                win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
+                g_string_free(msg, TRUE);
+                wattroff(layout->subwin, theme_attrs(colour));
                 if (status && prefs_get_boolean(PREF_ROSTER_STATUS)) {
-                    g_string_append_printf(msg, " \"%s\"", status);
+                    GString* status_msg = g_string_new("");
+                    g_string_append_printf(status_msg, " \"%s\"", status);
+                    wattron(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
+                    win_sub_print(layout->subwin, status_msg->str, FALSE, wrap, current_indent);
+                    g_string_free(status_msg, TRUE);
+                    wattroff(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
                 }
             } else if (status && prefs_get_boolean(PREF_ROSTER_STATUS)) {
+                GString* msg = g_string_new(indent_str->str);
                 g_string_append_printf(msg, "\"%s\"", status);
+                win_sub_newline_lazy(layout->subwin);
+                wattron(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
+                win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
+                g_string_free(msg, TRUE);
+                wattroff(layout->subwin, theme_attrs(THEME_ROSTER_STATUS));
             }
-            win_sub_newline_lazy(layout->subwin);
-            win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
-            g_string_free(msg, TRUE);
-            wattroff(layout->subwin, theme_attrs(colour));
+            g_string_free(indent_str, TRUE);
         }
     }
 }
@@ -489,9 +513,8 @@ _rosterwin_resources(ProfLayoutSplit* layout, PContact contact, int current_inde
         if (join && (g_list_length(resources) == 1)) {
             Resource* resource = resources->data;
             const char* resource_presence = string_from_resource_presence(resource->presence);
-            theme_item_t resource_presence_colour = _get_roster_theme(theme_type, resource_presence);
 
-            wattron(layout->subwin, theme_attrs(resource_presence_colour));
+            wattron(layout->subwin, theme_attrs(THEME_ROSTER_RESOURCE));
             GString* msg = g_string_new("");
             auto_gchar gchar* ch = prefs_get_roster_resource_char();
             if (ch) {
@@ -512,7 +535,7 @@ _rosterwin_resources(ProfLayoutSplit* layout, PContact contact, int current_inde
             gboolean wrap = prefs_get_boolean(PREF_ROSTER_WRAP);
             win_sub_print(layout->subwin, msg->str, FALSE, wrap, 0);
             g_string_free(msg, TRUE);
-            wattroff(layout->subwin, theme_attrs(resource_presence_colour));
+            wattroff(layout->subwin, theme_attrs(THEME_ROSTER_RESOURCE));
 
             if (prefs_get_boolean(PREF_ROSTER_PRESENCE) || prefs_get_boolean(PREF_ROSTER_STATUS)) {
                 _rosterwin_presence(layout, resource_presence, resource->status, current_indent);
@@ -545,9 +568,8 @@ _rosterwin_resources(ProfLayoutSplit* layout, PContact contact, int current_inde
             while (curr_resource) {
                 Resource* resource = curr_resource->data;
                 const char* resource_presence = string_from_resource_presence(resource->presence);
-                theme_item_t resource_presence_colour = _get_roster_theme(ROSTER_CONTACT, resource_presence);
 
-                wattron(layout->subwin, theme_attrs(resource_presence_colour));
+                wattron(layout->subwin, theme_attrs(THEME_ROSTER_RESOURCE));
                 GString* msg = g_string_new(" ");
                 int this_indent = current_indent;
                 while (this_indent > 0) {
@@ -565,7 +587,7 @@ _rosterwin_resources(ProfLayoutSplit* layout, PContact contact, int current_inde
                 win_sub_newline_lazy(layout->subwin);
                 win_sub_print(layout->subwin, msg->str, FALSE, wrap, current_indent);
                 g_string_free(msg, TRUE);
-                wattroff(layout->subwin, theme_attrs(resource_presence_colour));
+                wattroff(layout->subwin, theme_attrs(THEME_ROSTER_RESOURCE));
 
                 if (prefs_get_boolean(PREF_ROSTER_PRESENCE) || prefs_get_boolean(PREF_ROSTER_STATUS)) {
                     _rosterwin_presence(layout, resource_presence, resource->status, current_indent);
