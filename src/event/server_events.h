@@ -66,5 +66,6 @@ int sv_ev_certfail(const gchar* const errormsg, const TLSCertificate* cert);
 void sv_ev_lastactivity_response(const gchar* const from, const int seconds, const gchar* const msg);
 void sv_ev_bookmark_autojoin(Bookmark* bookmark);
 void autojoin_queue_clear(void);
+void sv_ev_reset_last_activity_cache(void);
 
 #endif

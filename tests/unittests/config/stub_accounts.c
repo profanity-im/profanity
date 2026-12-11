@@ -329,7 +329,7 @@ accounts_add_otr_policy(const char* const account_name, const char* const contac
 gchar*
 accounts_get_last_activity(const char* const account_name)
 {
-    return NULL;
+    return mock_ptr_type(gchar*);
 }
 void
 accounts_add_omemo_state(const char* const account_name, const char* const contact_jid, gboolean enabled)
