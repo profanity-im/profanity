@@ -33,3 +33,9 @@ Checks for updates to XMPP Extension Protocols (XEPs).
 
 - **Purpose:** Compares the versions of XEPs implemented in Profanity (tracked in `profanity.doap`) against the latest versions available at `xmpp.org`.
 - **Usage:** `python3 scripts/check-new-xeps.py`
+
+## `lint-themes.py`
+Validates themes and template consistency.
+
+- **Purpose:** Verifies that theme files have no duplicate keys, all keys match `theme_template`, and `theme_template` maintains parity with `src/config/theme.c` defaults and preference loaders.
+- **Usage:** `python3 scripts/lint-themes.py`

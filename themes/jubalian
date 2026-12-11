@@ -85,7 +85,6 @@ receipt.sent=bold_black
 
 [ui]
 correction.char=+
-color.occupants.nick=true
 beep=false
 flash=false
 splash=true
@@ -144,7 +143,6 @@ occupants=true
 occupants.size=15
 occupants.jid=false
 occupants.char=@
-wins.autotidy=true
 otr.char=@
 pgp.char=%
 omemo.char=*
