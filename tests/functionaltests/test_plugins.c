@@ -377,6 +377,79 @@ plugins_autocompletion(void** state)
 }
 
 void
+plugins_execute_command(void** state)
+{
+    const char* plugin_dir = "./tests/functionaltests/files/xdg_data_home/profanity/plugins";
+    g_mkdir_with_parents(plugin_dir, 0700);
+
+    const char* script = "function prof_init(version, status, account, fulljid)\n"
+                         "    prof.register_command('/execkiddo', 0, 1, kiddo_handler, '/execkiddo', 'marker command')\n"
+                         "    prof.register_command('/execcmd', 0, 1, exec_handler, '/execcmd [mode]', 'execute_command test')\n"
+                         "end\n"
+                         "function kiddo_handler(arg)\n"
+                         "    prof.cons.show('exec_kiddo_ran: ' .. (arg or 'none'))\n"
+                         "end\n"
+                         "function exec_handler(mode)\n"
+                         "    if mode == 'dispatch' then\n"
+                         "        prof.execute_command('/execkiddo typed_via_exec')\n"
+                         "    elseif mode == 'room' then\n"
+                         "        prof.execute_command('/subject set Exec target subject', 'testroom@conference.localhost')\n"
+                         "    elseif mode == 'ghost' then\n"
+                         "        prof.execute_command('/clear', 'ghost@nowhere.tld')\n"
+                         "    elseif mode == 'empty' then\n"
+                         "        prof.execute_command('/clear', '')\n"
+                         "    end\n"
+                         "end\n";
+
+    char* script_path = g_build_filename(plugin_dir, "exec_test.lua", NULL);
+    g_file_set_contents(script_path, script, -1, NULL);
+    g_free(script_path);
+
+    prof_connect();
+
+    prof_input("/plugins load exec_test.lua");
+    assert_true(prof_output_exact("Loaded plugin: exec_test.lua"));
+
+    // without a window argument the command runs in the window it was
+    // invoked from (here: console), like a typed line
+    prof_input("/execcmd dispatch");
+    assert_true(prof_output_exact("exec_kiddo_ran: typed_via_exec"));
+
+    // an unresolvable window is refused with a message, nothing runs
+    prof_input("/execcmd ghost");
+    assert_true(prof_output_exact("Window \"ghost@nowhere.tld\" does not exist."));
+
+    // an empty window argument is refused too, it must not fall back
+    prof_input("/execcmd empty");
+    assert_true(prof_output_exact("Window \"\" does not exist."));
+
+    // with a window argument the command runs in that window even when it is
+    // not focused - the subject stanza must arrive addressed to the room
+    stbbr_for_id("presence:*",
+                 "<presence id='prof_join_*' lang='en' to='stabber@localhost/profanity' from='testroom@conference.localhost/stabber'>"
+                 "<c hash='sha-1' xmlns='http://jabber.org/protocol/caps' node='http://profanity-im.github.io' ver='*'/>"
+                 "<x xmlns='http://jabber.org/protocol/muc#user'>"
+                 "<item role='participant' jid='stabber@localhost/profanity' affiliation='none'/>"
+                 "</x>"
+                 "<status code='110'/>"
+                 "</presence>");
+
+    prof_input("/join testroom@conference.localhost");
+    // window exists only after the join is confirmed; focusing away from it
+    // afterwards proves execute_command does not follow the focus
+    assert_true(prof_output_exact("-> You have joined the room as stabber, role: participant, affiliation: none"));
+    prof_input("/win console");
+    prof_input("/execcmd room");
+    assert_true(stbbr_received(
+        "<message to=\"testroom@conference.localhost\" type=\"groupchat\">"
+        "<subject>Exec target subject</subject>"
+        "</message>"));
+
+    prof_input("/plugins unload exec_test.lua");
+    assert_true(prof_output_exact("Unloaded plugin: exec_test.lua"));
+}
+
+void
 plugins_periodic_timer(void** state)
 {
     const char* plugin_dir = "./tests/functionaltests/files/xdg_data_home/profanity/plugins";
