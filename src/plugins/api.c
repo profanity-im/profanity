@@ -11,6 +11,7 @@
 
 #ifdef HAVE_PLUGINS
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -34,6 +35,7 @@
 #include "plugins/api.h"
 #include "plugins/plugins.h"
 #include "ui/ui.h"
+#include "ui/inputwin.h"
 #include "ui/window_list.h"
 #include "xmpp/roster_list.h"
 #include "xmpp/contact.h"
@@ -148,6 +150,66 @@ _lua_prof_send_stanza(lua_State* L)
 {
     const char* stanza = luaL_checkstring(L, 1);
     connection_send_stanza(stanza);
+    return 0;
+}
+
+static int
+_lua_prof_execute_command(lua_State* L)
+{
+    const char* line = luaL_checkstring(L, 1);
+
+    // refuse to run while the user is answering a prompt, so the command
+    // cannot clobber the input being typed; the user is busy, so nothing is
+    // printed to the console, but the log records the dropped command
+    if (inp_is_prompt_active()) {
+        log_info("plugin execute_command: refusing to run while a prompt is active");
+        return 0;
+    }
+
+    ProfWin* window = NULL;
+    if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
+        if (lua_isnumber(L, 2)) {
+            // numeric strings coerce into this branch too, mirroring /win
+            // accepting digits; keep it before the string branch, where
+            // lua_tostring() would return NULL for a number
+            int isint = 0;
+            lua_Integer num = lua_tointegerx(L, 2, &isint);
+            if (!isint) {
+                cons_show("Window argument is not an integer.");
+                return 0;
+            }
+            if (num < INT_MIN || num > INT_MAX) {
+                cons_show("Window %lld does not exist.", (long long)num);
+                return 0;
+            }
+            window = wins_get_by_num((int)num);
+            if (!window) {
+                cons_show("Window %d does not exist.", (int)num);
+                return 0;
+            }
+        } else if (lua_isstring(L, 2)) {
+            const char* target = lua_tostring(L, 2);
+            window = wins_get_by_string(target);
+            if (!window) {
+                cons_show("Window \"%s\" does not exist.", target);
+                return 0;
+            }
+        } else {
+            return luaL_error(L, "bad argument #2 to 'execute_command' (number or string expected, got %s)", luaL_typename(L, 2));
+        }
+    } else {
+        window = wins_get_current();
+        if (!window) {
+            return 0;
+        }
+    }
+
+    auto_gchar gchar* line_copy = g_strdup(line);
+    cmd_process_input(window, line_copy);
+
+    // cmd_process_input() returns whether the main loop should continue,
+    // which is not a signal about the command itself - like send_line(),
+    // execute_command() returns nothing
     return 0;
 }
 
@@ -1121,6 +1183,7 @@ static const struct luaL_Reg prof_lib[] = {
     { "get_my_jid", _lua_prof_get_my_jid },
     { "send_line", _lua_prof_send_line },
     { "send_stanza", _lua_prof_send_stanza },
+    { "execute_command", _lua_prof_execute_command },
     { "get_current_recipient", _lua_prof_get_current_recipient },
     { "get_current_muc", _lua_prof_get_current_muc },
     { "current_win_is_console", _lua_prof_current_win_is_console },
