@@ -37,5 +37,9 @@ Checks for updates to XMPP Extension Protocols (XEPs).
 ## `lint-themes.py`
 Validates themes and template consistency.
 
-- **Purpose:** Verifies that theme files have no duplicate keys, all keys match `theme_template`, and `theme_template` maintains parity with `src/config/theme.c` defaults and preference loaders.
 - **Usage:** `python3 scripts/lint-themes.py`
+- **Purpose:**
+  - Verifies that theme files and `theme_template` contain no duplicate keys.
+  - Ensures bidirectional consistency between `theme_template` and `src/config/theme.c`.
+  - Confirms that all keys in shipped themes (`themes/*`) exist in `theme_template`.
+  - Validates that colour names in `[colours]` match definitions in `src/config/color.c`.

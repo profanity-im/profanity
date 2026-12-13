@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Linter theme files.
+"""Linter for themes
 
 Validates:
 * No duplicate keys within sections in theme_template or themes/*
-* Verify that all documented theme keys are handled in theme.c, and no implemented keys are missing from theme_template
-* All keys in themes/* exist in theme_template
+* Bidirectional consistency between theme_template and src/config/theme.c
+* All keys in shipped themes (themes/*) exist in theme_template
+* Valid colour names in [colours] matching src/config/color.c
 """
 
 import os
@@ -17,7 +18,10 @@ BG_COLOUR_KEYS = {"titlebar", "statusbar", "bkgnd"}
 
 
 def parse_ini_sections(filepath: Path):
-    """Parse an INI file, returning sections with their keys, and a list of errors."""
+    """Parse an INI file, returning sections with their keys and values, and a list of errors.
+
+    sections[section_name][key] = (line_num, value)
+    """
     errors = []
     sections = {}
     current_section = None
@@ -40,25 +44,57 @@ def parse_ini_sections(filepath: Path):
             continue
 
         if "=" in line:
-            key = line.split("=", 1)[0].strip()
+            parts = line.split("=", 1)
+            key = parts[0].strip()
+            val = parts[1].strip() if len(parts) > 1 else ""
+
             if not current_section:
                 errors.append(f"{filepath}:{line_num}: Key '{key}' defined outside of any section")
                 continue
 
             if key in sections[current_section]:
-                prev_line = sections[current_section][key]
+                prev_line = sections[current_section][key][0]
                 errors.append(
                     f"{filepath}:{line_num}: Duplicate key '{key}' in section '[{current_section}]' "
                     f"(previously defined on line {prev_line})"
                 )
             else:
-                sections[current_section][key] = line_num
+                sections[current_section][key] = (line_num, val)
 
     return sections, errors
 
 
-def check_theme_c_parity(template_sections: dict, theme_c_path: Path):
-    """Check that theme_template keys match src/config/theme.c."""
+def load_valid_colors(color_c_path: Path):
+    """Extract all valid color names from src/config/color.c."""
+    if not color_c_path.exists():
+        return set()
+
+    with open(color_c_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    names = {
+        name.lower()
+        for name in re.findall(
+            r'\{\s*\d+,\s*\d+,\s*\d+,\s*"([^"]+)"\s*\}',
+            content,
+        )
+    }
+    names.add("default")
+    return names
+
+
+def validate_color_value(value: str, valid_colors: set) -> bool:
+    """Check if a color string is valid (case-insensitive, optional bold_ prefix)."""
+    val = value.strip().lower()
+    if not val:
+        return False
+    if val.startswith("bold_"):
+        val = val[5:]
+    return val in valid_colors
+
+
+def check_theme_c_parity(template_sections: dict, theme_c_path: Path, valid_colors: set):
+    """Check that theme_template keys and C defaults match."""
     errors = []
     if not theme_c_path.exists():
         return [f"{theme_c_path}: File not found for parity check"]
@@ -74,6 +110,18 @@ def check_theme_c_parity(template_sections: dict, theme_c_path: Path):
             theme_c,
         )
     )
+
+    # Validate default color values in theme.c
+    if valid_colors:
+        c_default_entries = re.findall(
+            r'g_hash_table_insert\s*\(\s*defaults\s*,\s*g_strdup\s*\(\s*"([^"]+)"\s*\)\s*,\s*g_strdup\s*\(\s*"([^"]+)"\s*\)',
+            theme_c,
+        )
+        for key, def_val in c_default_entries:
+            if not validate_color_value(def_val, valid_colors):
+                errors.append(
+                    f"{theme_c_path}: Default colour '{def_val}' for '{key}' in theme_init() is invalid"
+                )
 
     # All defaults in theme.c must be in theme_template [colours]
     missing_in_template = c_defaults - template_colours
@@ -125,8 +173,16 @@ def main():
     template_path = root_dir / "theme_template"
     themes_dir = root_dir / "themes"
     theme_c_path = root_dir / "src" / "config" / "theme.c"
+    color_c_path = root_dir / "src" / "config" / "color.c"
 
     all_errors = []
+
+    print(f"---> Loading valid colours from {color_c_path.relative_to(root_dir)}...")
+    valid_colors = load_valid_colors(color_c_path)
+    if not valid_colors:
+        all_errors.append(f"{color_c_path}: Failed to load valid colour definitions")
+    else:
+        print(f"Loaded {len(valid_colors)} valid colour definitions.")
 
     print(f"---> Checking {template_path.name}...")
     if not template_path.exists():
@@ -139,8 +195,8 @@ def main():
     if "colours" not in template_sections or "ui" not in template_sections:
         all_errors.append(f"{template_path}: Missing [colours] or [ui] section")
 
-    print(f"---> Verifying parity with {theme_c_path.relative_to(root_dir)}...")
-    parity_errors = check_theme_c_parity(template_sections, theme_c_path)
+    print(f"---> Verifying consistency with {theme_c_path.relative_to(root_dir)}...")
+    parity_errors = check_theme_c_parity(template_sections, theme_c_path, valid_colors)
     all_errors.extend(parity_errors)
 
     print(f"---> Linting themes in {themes_dir.relative_to(root_dir)}/...")
@@ -163,11 +219,25 @@ def main():
                 continue
 
             valid_keys = template_sections[sec_name]
-            for key, line_num in keys.items():
+            for key, (line_num, val) in keys.items():
                 if key not in valid_keys:
                     all_errors.append(
                         f"{theme_file}:{line_num}: Unknown key '{key}' in section '[{sec_name}]' "
                         f"(not in {template_path.name})"
+                    )
+
+        # Validate colour values under [colours]
+        if "colours" in sections and valid_colors:
+            for key, (line_num, val) in sections["colours"].items():
+                if not val:
+                    all_errors.append(
+                        f"{theme_file}:{line_num}: Empty colour value for '{key}' in section '[colours]'"
+                    )
+                elif not validate_color_value(val, valid_colors):
+                    all_errors.append(
+                        f"{theme_file}:{line_num}: Invalid colour '{val}' for '{key}' in section '[colours]' "
+                        f"(must be a recognized curses/X11 colour name or 'default', "
+                        f"optionally prefixed with 'bold_')"
                     )
 
     print(f"Checked {theme_count} theme files.")
