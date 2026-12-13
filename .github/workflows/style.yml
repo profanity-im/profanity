@@ -43,3 +43,17 @@ jobs:
       - name: Check spelling
         run: |
           codespell
+
+  theme-lint:
+    runs-on: ubuntu-22.04
+    name: theme check
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v2
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.x'
+      - name: Lint themes
+        run: |
+          python3 scripts/lint-themes.py
