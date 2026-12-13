@@ -756,7 +756,8 @@ sv_ev_incoming_message(ProfMessage* message)
             updated = log_database_update_archive_id(PROF_MSG_TYPE_CHAT, message->to_jid->barejid, message->id, message->stanzaid);
         }
         if (updated) {
-            rosterwin_roster();
+            // MAM self-reflection: defer the roster redraw until the
+            // MAM query finishes instead of redrawing per stanza.
             return;
         }
     }
@@ -804,7 +805,11 @@ sv_ev_incoming_message(ProfMessage* message)
         _sv_ev_incoming_otr(chatwin, new_win, message);
     }
 
-    rosterwin_roster();
+    // For MAM, do not redraw the roster per stanza; it is redrawn once
+    // when the MAM query finishes processing (see iq.c).
+    if (!message->is_mam) {
+        rosterwin_roster();
+    }
     return;
 }
 

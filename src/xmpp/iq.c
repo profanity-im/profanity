@@ -2797,7 +2797,15 @@ _iq_free_affiliation_list(ProfAffiliationList* affiliation_list)
 static void
 _mam_deferred_roster_redraw(ProfWin* window)
 {
-    if (window && window->type == WIN_MUC && ((ProfMucWin*)window)->unread > 0) {
+    if (!window) {
+        return;
+    }
+
+    if (window->type == WIN_MUC) {
+        if (((ProfMucWin*)window)->unread > 0) {
+            rosterwin_roster();
+        }
+    } else if (window->type == WIN_CHAT) {
         rosterwin_roster();
     }
 }
@@ -2826,6 +2834,7 @@ _mam_buffer_commit_handler(xmpp_stanza_t* const stanza, void* const userdata)
         _mam_deferred_roster_redraw(window);
     } else {
         chatwin_db_history((ProfChatWin*)window, NULL, NULL, TRUE);
+        _mam_deferred_roster_redraw(window);
     }
 
     if (is_complete) {
@@ -3193,6 +3202,7 @@ _mam_rsm_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
                     _mam_deferred_roster_redraw(window);
                 } else {
                     chatwin_db_history((ProfChatWin*)window, is_complete ? NULL : start_str, end_str, TRUE);
+                    _mam_deferred_roster_redraw(window);
                 }
                 return 0;
             }
@@ -3238,8 +3248,26 @@ _mam_rsm_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
 
                     iq_send_stanza(iq);
                     xmpp_stanza_release(iq);
+                } else {
+                    // No next page will be requested, so the query is
+                    // finished: apply the deferred roster redraw.
+                    _mam_deferred_roster_redraw(window);
                 }
+            } else {
+                // No next page will be requested, so the query is
+                // finished: apply the deferred roster redraw.
+                _mam_deferred_roster_redraw(window);
             }
+        } else {
+            MamRsmUserdata* data = (MamRsmUserdata*)userdata;
+            if (data && data->win && wins_get_num((ProfWin*)data->win) != -1) {
+                _mam_deferred_roster_redraw(data->win);
+            }
+        }
+    } else {
+        MamRsmUserdata* data = (MamRsmUserdata*)userdata;
+        if (data && data->win && wins_get_num((ProfWin*)data->win) != -1) {
+            _mam_deferred_roster_redraw(data->win);
         }
     }
 
