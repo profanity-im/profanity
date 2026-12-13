@@ -553,7 +553,11 @@ void
 sv_ev_incoming_private_message(ProfMessage* message)
 {
     _sv_ev_private_message(message);
-    rosterwin_roster();
+    // For MAM, do not redraw the roster per stanza; it is redrawn once
+    // when the MAM query finishes processing (see iq.c).
+    if (!message->is_mam) {
+        rosterwin_roster();
+    }
 }
 
 void
