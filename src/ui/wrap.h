@@ -24,6 +24,6 @@
 
 void win_indent(WINDOW* win, int size);
 void win_indent_sep(WINDOW* win, int size, int sep_col, const gchar* sep_char, int sep_colour);
-void win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pad_indent, int sep_col, const gchar* sep_char, int sep_colour);
+void win_print_wrapped(WINDOW* win, const gchar* const message, size_t indent, int pad_indent, int sep_col, const gchar* sep_char, int sep_colour, size_t wrap_width);
 
 #endif

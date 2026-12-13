@@ -1132,6 +1132,12 @@ cons_wrap_setting(void)
         cons_show("Word wrap (/wrap)                   : ON");
     else
         cons_show("Word wrap (/wrap)                   : OFF");
+
+    gint width = prefs_get_wrap_width();
+    if (width > 0)
+        cons_show("Wrap width (/wrap)                  : %d", width);
+    else
+        cons_show("Wrap width (/wrap)                  : OFF");
 }
 
 void

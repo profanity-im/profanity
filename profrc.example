@@ -54,6 +54,10 @@ slashguard=false
 # Possible values: true, false (Default: true)
 wrap=true
 
+# Maximum column width for soft word wrapping. No effect while wrap=false.
+# Possible values: 1 or more, or 0 to disable (Default: 0)
+wrap.width=0
+
 # Right-align sender names into a common indent so message text in chat/MUC/
 # private windows always starts at the same column.
 # Possible values: true, false (Default: false)

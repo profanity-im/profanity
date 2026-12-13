@@ -65,6 +65,29 @@ prefs_indent_width__updates__when_set(void** state)
 }
 
 void
+prefs_wrap_width__returns__zero_by_default(void** state)
+{
+    assert_int_equal(0, prefs_get_wrap_width());
+}
+
+void
+prefs_wrap_width__clamps__values_below_one(void** state)
+{
+    prefs_set_wrap_width(0);
+    assert_int_equal(0, prefs_get_wrap_width());
+
+    prefs_set_wrap_width(-5);
+    assert_int_equal(0, prefs_get_wrap_width());
+}
+
+void
+prefs_wrap_width__updates__when_set(void** state)
+{
+    prefs_set_wrap_width(80);
+    assert_int_equal(80, prefs_get_wrap_width());
+}
+
+void
 prefs_indent_char__returns__default(void** state)
 {
     gchar* setting = prefs_get_string(PREF_INDENT_CHAR);

@@ -2105,7 +2105,8 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
     if (prefs_get_boolean(PREF_WRAP)) {
         win_print_wrapped(window->layout->win, message + offset, indent, pad_indent,
                           indent_sep_col, indent_col_drawn ? indent_sep_char : NULL,
-                          (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0);
+                          (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0,
+                          (size_t)prefs_get_wrap_width());
     } else {
         wprintw(window->layout->win, "%s", message + offset);
     }
@@ -2434,7 +2435,7 @@ win_sub_print(WINDOW* win, char* msg, gboolean newline, gboolean wrap, int inden
     int cury = getcury(win);
 
     if (wrap) {
-        win_print_wrapped(win, msg, 1, indent, -1, NULL, 0);
+        win_print_wrapped(win, msg, 1, indent, -1, NULL, 0, 0);
     } else {
         waddnstr(win, msg, maxx - curx);
     }
