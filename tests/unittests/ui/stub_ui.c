@@ -261,6 +261,12 @@ inp_is_modal(void)
     return FALSE;
 }
 
+gboolean
+inp_is_prompt_active(void)
+{
+    return FALSE;
+}
+
 void
 inp_quit_modal(void)
 {

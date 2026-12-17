@@ -136,6 +136,7 @@ main(int argc, char* argv[])
         PROF_FUNC_TEST(plugins_window_lifecycle_and_input),
         PROF_FUNC_TEST(plugins_settings_persistence),
         PROF_FUNC_TEST(plugins_autocompletion),
+        PROF_FUNC_TEST(plugins_execute_command),
         PROF_FUNC_TEST(plugins_periodic_timer),
         PROF_FUNC_TEST(plugins_error_handling_crash_immunity),
         PROF_FUNC_TEST(plugins_startup_autoloading),
