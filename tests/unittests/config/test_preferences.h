@@ -12,6 +12,7 @@ void prefs_wrap_width__clamps__values_below_one(void** state);
 void prefs_wrap_width__updates__when_set(void** state);
 void prefs_indent_char__returns__default(void** state);
 void prefs_indent_elide__returns__default(void** state);
+void prefs_notify_room_offline__returns__default(void** state);
 void prefs_indent_ellipsis__returns__default(void** state);
 void prefs_indent_system__returns__default(void** state);
 void prefs_indent_muc__returns__default(void** state);

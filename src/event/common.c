@@ -52,6 +52,7 @@ ev_disconnect_cleanup(void)
     bookmark_ignore_on_disconnect();
     vcard_user_free();
     autojoin_queue_clear();
+    sv_ev_reset_last_activity_cache();
 }
 
 gboolean

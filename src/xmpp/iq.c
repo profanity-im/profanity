@@ -2791,6 +2791,25 @@ _iq_free_affiliation_list(ProfAffiliationList* affiliation_list)
     }
 }
 
+// Offline MAM messages mark their room unread as each stanza arrives
+// (see sv_ev_room_message()), but the roster must not be redrawn per
+// stanza. Call this when a MAM query finishes processing instead.
+static void
+_mam_deferred_roster_redraw(ProfWin* window)
+{
+    if (!window) {
+        return;
+    }
+
+    if (window->type == WIN_MUC) {
+        if (((ProfMucWin*)window)->unread > 0) {
+            rosterwin_roster();
+        }
+    } else if (window->type == WIN_CHAT) {
+        rosterwin_roster();
+    }
+}
+
 static int
 _mam_buffer_commit_handler(xmpp_stanza_t* const stanza, void* const userdata)
 {
@@ -2810,9 +2829,12 @@ _mam_buffer_commit_handler(xmpp_stanza_t* const stanza, void* const userdata)
     }
 
     if (window->type == WIN_MUC) {
-        mucwin_db_history((ProfMucWin*)window, NULL, NULL, TRUE);
+        ProfMucWin* mucwin = (ProfMucWin*)window;
+        mucwin_db_history(mucwin, NULL, NULL, TRUE);
+        _mam_deferred_roster_redraw(window);
     } else {
         chatwin_db_history((ProfChatWin*)window, NULL, NULL, TRUE);
+        _mam_deferred_roster_redraw(window);
     }
 
     if (is_complete) {
@@ -2848,6 +2870,7 @@ iq_mam_request_older(ProfWin* win)
             cons_show_error("Cannot fetch history for %s: Server does not support MAM.", target_jid);
         }
         win_remove_loading_history(win);
+        _mam_deferred_roster_redraw(win);
         return;
     }
 
@@ -2868,6 +2891,7 @@ iq_mam_request_older(ProfWin* win)
         if (first_msg) {
             message_free(first_msg);
         }
+        _mam_deferred_roster_redraw(win);
         return;
     }
 
@@ -2936,6 +2960,7 @@ _mam_verify_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
         } else {
             cons_show_error("MAM verification failed: %s", error_message);
         }
+        _mam_deferred_roster_redraw(window);
         return 0;
     }
 
@@ -2979,6 +3004,7 @@ _mam_verify_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
         }
     }
 
+    _mam_deferred_roster_redraw(window);
     return 0;
 }
 
@@ -3020,6 +3046,7 @@ _iq_mam_request(ProfWin* win, GDateTime* startdate, GDateTime* enddate, const ch
             cons_show_error("Cannot fetch history for %s: Server does not support MAM.", target_jid);
         }
         win_remove_loading_history(win);
+        _mam_deferred_roster_redraw(win);
         if (startdate)
             g_date_time_unref(startdate);
         if (enddate)
@@ -3133,6 +3160,10 @@ _mam_rsm_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
         }
         if (data && data->win && wins_get_num((ProfWin*)data->win) != -1) {
             win_remove_loading_history((ProfWin*)data->win);
+            // The MAM query is finished (with an error), so apply the
+            // deferred roster redraw for any unread offline messages
+            // already received instead of losing the highlight.
+            _mam_deferred_roster_redraw(data->win);
         }
     } else if (g_strcmp0(type, "result") == 0) {
         xmpp_stanza_t* fin = xmpp_stanza_get_child_by_name_and_ns(stanza, STANZA_NAME_FIN, STANZA_NS_MAM2);
@@ -3166,9 +3197,12 @@ _mam_rsm_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
 
             if (is_complete || !data->fetch_next) {
                 if (window->type == WIN_MUC) {
-                    mucwin_db_history((ProfMucWin*)window, is_complete ? NULL : start_str, end_str, TRUE);
+                    ProfMucWin* mucwin = (ProfMucWin*)window;
+                    mucwin_db_history(mucwin, is_complete ? NULL : start_str, end_str, TRUE);
+                    _mam_deferred_roster_redraw(window);
                 } else {
                     chatwin_db_history((ProfChatWin*)window, is_complete ? NULL : start_str, end_str, TRUE);
+                    _mam_deferred_roster_redraw(window);
                 }
                 return 0;
             }
@@ -3214,8 +3248,26 @@ _mam_rsm_id_handler(xmpp_stanza_t* const stanza, void* const userdata)
 
                     iq_send_stanza(iq);
                     xmpp_stanza_release(iq);
+                } else {
+                    // No next page will be requested, so the query is
+                    // finished: apply the deferred roster redraw.
+                    _mam_deferred_roster_redraw(window);
                 }
+            } else {
+                // No next page will be requested, so the query is
+                // finished: apply the deferred roster redraw.
+                _mam_deferred_roster_redraw(window);
             }
+        } else {
+            MamRsmUserdata* data = (MamRsmUserdata*)userdata;
+            if (data && data->win && wins_get_num((ProfWin*)data->win) != -1) {
+                _mam_deferred_roster_redraw(data->win);
+            }
+        }
+    } else {
+        MamRsmUserdata* data = (MamRsmUserdata*)userdata;
+        if (data && data->win && wins_get_num((ProfWin*)data->win) != -1) {
+            _mam_deferred_roster_redraw(data->win);
         }
     }
 
