@@ -460,3 +460,57 @@ theme_statusbar_tabmode__tests(void** state)
 
     prefs_set_string(PREF_STATUSBAR_TABMODE, "default");
 }
+
+void
+theme_quote_colors__tests(void** state)
+{
+    theme_init("default");
+    auto_gchar gchar* def_me_quote = theme_get_string("main.text.me.quote");
+    assert_string_equal("default", def_me_quote);
+    auto_gchar gchar* def_them_quote = theme_get_string("main.text.them.quote");
+    assert_string_equal("default", def_them_quote);
+
+    assert_int_equal(theme_attrs(THEME_TEXT_ME), theme_attrs(THEME_TEXT_ME_QUOTE));
+    assert_int_equal(theme_attrs(THEME_TEXT_THEM), theme_attrs(THEME_TEXT_THEM_QUOTE));
+
+    auto_gchar gchar* themes_dir = files_get_config_path(DIR_THEMES);
+    assert_true(create_dir(themes_dir));
+
+    auto_gchar gchar* theme_file = g_build_filename(themes_dir, "testquotecolors", NULL);
+    const gchar* content = "[colours]\n"
+                           "main.text.me=yellow\n"
+                           "main.text.them=bold_green\n";
+
+    GError* error = NULL;
+    assert_true(g_file_set_contents(theme_file, content, -1, &error));
+
+    assert_true(theme_load("testquotecolors", FALSE));
+
+    auto_gchar gchar* fallback_me_quote = theme_get_string("main.text.me.quote");
+    assert_string_equal("yellow", fallback_me_quote);
+    auto_gchar gchar* fallback_them_quote = theme_get_string("main.text.them.quote");
+    assert_string_equal("bold_green", fallback_them_quote);
+
+    assert_int_equal(theme_attrs(THEME_TEXT_ME), theme_attrs(THEME_TEXT_ME_QUOTE));
+    assert_int_equal(theme_attrs(THEME_TEXT_THEM), theme_attrs(THEME_TEXT_THEM_QUOTE));
+
+    const gchar* override_content = "[colours]\n"
+                                    "main.text.me=yellow\n"
+                                    "main.text.them=bold_green\n"
+                                    "main.text.me.quote=cyan\n"
+                                    "main.text.them.quote=bold_magenta\n";
+    assert_true(g_file_set_contents(theme_file, override_content, -1, &error));
+
+    assert_true(theme_load("testquotecolors", FALSE));
+
+    auto_gchar gchar* custom_me_quote = theme_get_string("main.text.me.quote");
+    assert_string_equal("cyan", custom_me_quote);
+    auto_gchar gchar* custom_them_quote = theme_get_string("main.text.them.quote");
+    assert_string_equal("bold_magenta", custom_them_quote);
+
+    assert_true(theme_attrs(THEME_TEXT_ME_QUOTE) != theme_attrs(THEME_TEXT_ME));
+    assert_true(theme_attrs(THEME_TEXT_THEM_QUOTE) != theme_attrs(THEME_TEXT_THEM));
+
+    remove(theme_file);
+    rmdir(themes_dir);
+}

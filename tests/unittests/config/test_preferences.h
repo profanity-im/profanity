@@ -27,5 +27,6 @@ void theme_roster_resource_and_status__tests(void** state);
 void theme_statusbar_prompt__tests(void** state);
 void theme_statusbar_show_read__tests(void** state);
 void theme_statusbar_tabmode__tests(void** state);
+void theme_quote_colors__tests(void** state);
 
 #endif
