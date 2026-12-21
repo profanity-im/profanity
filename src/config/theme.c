@@ -69,7 +69,9 @@ theme_init(const gchar* const theme_name)
     g_hash_table_insert(defaults, g_strdup("main.text"), g_strdup("default"));
     g_hash_table_insert(defaults, g_strdup("main.text.history"), g_strdup("default"));
     g_hash_table_insert(defaults, g_strdup("main.text.me"), g_strdup("default"));
+    g_hash_table_insert(defaults, g_strdup("main.text.me.quote"), g_strdup("default"));
     g_hash_table_insert(defaults, g_strdup("main.text.them"), g_strdup("default"));
+    g_hash_table_insert(defaults, g_strdup("main.text.them.quote"), g_strdup("default"));
     g_hash_table_insert(defaults, g_strdup("main.splash"), g_strdup("cyan"));
     g_hash_table_insert(defaults, g_strdup("main.help.header"), g_strdup("default"));
     g_hash_table_insert(defaults, g_strdup("main.trackbar"), g_strdup("default"));
@@ -632,15 +634,35 @@ theme_get_bkgnd(void)
     return val;
 }
 
+/* gets the value of a colour setting from the theme, or the one defined in 'defaults'.
+ * a *.quote setting that is not set falls back to its parent, e.g. main.text.me */
+static gchar*
+_theme_get_value(const gchar* setting)
+{
+    gchar* val = g_key_file_get_string(theme, "colours", setting, NULL);
+    if (val) {
+        return val;
+    }
+
+    if (g_str_has_suffix(setting, ".quote")) {
+        gchar parent[64];
+        gsize len = strlen(setting) - strlen(".quote");
+
+        if (len < sizeof(parent)) {
+            memcpy(parent, setting, len);
+            parent[len] = '\0';
+            return _theme_get_value(parent);
+        }
+    }
+
+    return g_strdup(g_hash_table_lookup(defaults, setting));
+}
+
 /* gets the foreground color from the theme. or uses the one defined in 'defaults' */
 static void
 _theme_prep_fgnd(const gchar* setting, GString* lookup_str, gboolean* bold)
 {
-    auto_gchar gchar* conf_str = g_key_file_get_string(theme, "colours", setting, NULL);
-    gchar* val = conf_str;
-
-    if (!val)
-        val = g_hash_table_lookup(defaults, setting);
+    auto_gchar gchar* val = _theme_get_value(setting);
 
     if (g_str_has_prefix(val, "bold_")) {
         g_string_append(lookup_str, &val[5]);
@@ -654,12 +676,7 @@ _theme_prep_fgnd(const gchar* setting, GString* lookup_str, gboolean* bold)
 gchar*
 theme_get_string(const gchar* str)
 {
-    gchar* res = g_key_file_get_string(theme, "colours", str, NULL);
-    if (!res) {
-        return g_strdup(g_hash_table_lookup(defaults, str));
-    } else {
-        return res;
-    }
+    return _theme_get_value(str);
 }
 
 int
@@ -699,6 +716,12 @@ theme_attrs(theme_item_t attrs)
         break;
     case THEME_TEXT_THEM:
         _theme_prep_fgnd("main.text.them", lookup_str, &bold);
+        break;
+    case THEME_TEXT_ME_QUOTE:
+        _theme_prep_fgnd("main.text.me.quote", lookup_str, &bold);
+        break;
+    case THEME_TEXT_THEM_QUOTE:
+        _theme_prep_fgnd("main.text.them.quote", lookup_str, &bold);
         break;
     case THEME_SPLASH:
         _theme_prep_fgnd("main.splash", lookup_str, &bold);

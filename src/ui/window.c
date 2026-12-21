@@ -1814,6 +1814,89 @@ _win_printf(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* 
     va_end(arg);
 }
 
+static theme_item_t
+_win_quote_theme_item(theme_item_t theme_item)
+{
+    switch (theme_item) {
+    case THEME_TEXT_ME:
+        return THEME_TEXT_ME_QUOTE;
+    case THEME_TEXT_THEM:
+        return THEME_TEXT_THEM_QUOTE;
+    default:
+        return theme_item;
+    }
+}
+
+static void
+_win_print_message_part(WINDOW* win, const gchar* const part, theme_item_t theme_item,
+                        theme_item_t quote_item, gboolean is_quote, gboolean wrap,
+                        size_t indent, int pad_indent, int sep_col, const gchar* sep_char,
+                        int sep_colour)
+{
+    if (is_quote) {
+        wattroff(win, theme_attrs(theme_item));
+        wbkgdset(win, theme_attrs(quote_item));
+        wattron(win, theme_attrs(quote_item));
+    }
+
+    if (wrap) {
+        win_print_wrapped(win, part, indent, pad_indent, sep_col, sep_char, sep_colour,
+                          (size_t)prefs_get_wrap_width());
+    } else {
+        wprintw(win, "%s", part);
+    }
+
+    if (is_quote) {
+        wattroff(win, theme_attrs(quote_item));
+        wbkgdset(win, theme_attrs(theme_item));
+        wattron(win, theme_attrs(theme_item));
+    }
+}
+
+static void
+_win_print_message_text(ProfWin* window, const gchar* const text, theme_item_t theme_item,
+                        gboolean colour_quotes, size_t indent, int pad_indent,
+                        int sep_col, const gchar* sep_char, int sep_colour)
+{
+    WINDOW* win = window->layout->win;
+    gboolean wrap = prefs_get_boolean(PREF_WRAP);
+    theme_item_t quote_item = _win_quote_theme_item(theme_item);
+
+    // most messages have no quote: print them in one go, as before
+    gboolean has_quote = text[0] == '>' || strstr(text, "\n>") != NULL;
+    if (!colour_quotes || quote_item == theme_item || !has_quote) {
+        _win_print_message_part(win, text, theme_item, quote_item, FALSE, wrap, indent,
+                                pad_indent, sep_col, sep_char, sep_colour);
+        return;
+    }
+
+    // print lines with the same colour together, so win_print_wrapped()
+    // is called once per colour change instead of once per line
+    auto_gchar gchar* copy = g_strdup(text);
+    gchar* part = copy;
+
+    while (part != NULL) {
+        // every part after the first starts with the '\n' of the line before it
+        const gchar* first_line = (*part == '\n') ? part + 1 : part;
+        gboolean is_quote = *first_line == '>';
+
+        // find the '\n' where the colour changes
+        gchar* end = strchr(first_line, '\n');
+        while (end != NULL && (end[1] == '>') == is_quote) {
+            end = strchr(end + 1, '\n');
+        }
+
+        if (end != NULL) {
+            *end = '\0';
+        }
+        _win_print_message_part(win, part, theme_item, quote_item, is_quote, wrap, indent,
+                                pad_indent, sep_col, sep_char, sep_colour);
+        if (end != NULL) {
+            *end = '\n';
+        }
+        part = end;
+    }
+}
 static void
 _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDateTime* time,
                     int flags, theme_item_t theme_item, const gchar* const from, const gchar* const message, DeliveryReceipt* receipt)
@@ -2102,14 +2185,10 @@ _win_print_internal(ProfWin* window, const gchar* show_char, int pad_indent, GDa
 
     _win_ensure_pad_capacity(window, window->layout->win, getcury(window->layout->win));
 
-    if (prefs_get_boolean(PREF_WRAP)) {
-        win_print_wrapped(window->layout->win, message + offset, indent, pad_indent,
-                          indent_sep_col, indent_col_drawn ? indent_sep_char : NULL,
-                          (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0,
-                          (size_t)prefs_get_wrap_width());
-    } else {
-        wprintw(window->layout->win, "%s", message + offset);
-    }
+    gboolean colour_quotes = !me_message && !(receipt && !receipt->received) && !(flags & UNTRUSTED);
+    _win_print_message_text(window, message + offset, theme_item, colour_quotes, indent, pad_indent,
+                            indent_sep_col, indent_col_drawn ? indent_sep_char : NULL,
+                            (flags & NO_COLOUR_DATE) == 0 ? theme_attrs(THEME_TIME) : 0);
 
     if (nick_overflow_rest) {
         int body_end_row = getcury(window->layout->win);
