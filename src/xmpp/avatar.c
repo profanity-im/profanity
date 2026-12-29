@@ -415,10 +415,10 @@ _avatar_request_item_result_handler(xmpp_stanza_t* const stanza, void* const use
     gsize size;
     auto_gchar gchar* de = (gchar*)g_base64_decode(buf, &size);
 
-    auto_gchar gchar* path = files_get_data_path("");
+    auto_gchar gchar* path = files_get_data_path("avatars");
     GString* filename = g_string_new(path);
 
-    g_string_append(filename, "avatars/");
+    g_string_append_c(filename, G_DIR_SEPARATOR);
 
     errno = 0;
     int res = g_mkdir_with_parents(filename->str, S_IRWXU);
